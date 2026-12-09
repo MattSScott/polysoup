@@ -1,0 +1,18 @@
+# Lint and format rules for the engine.
+line-length = 120
+
+[lint]
+select = [
+    "F",    # pyflakes: undefined names, unused imports and variables
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "I",    # import order
+    "N",    # pep8 naming
+    "B",    # bugbear: likely bugs and design problems
+    "UP",   # pyupgrade: modern syntax for the Python we run
+    "SIM",  # simplifications
+    "RUF",  # ruff's own checks
+]
+
+[lint.isort]
+known-first-party = ["polysoup"]  # the engine's own imports sort after third-party ones

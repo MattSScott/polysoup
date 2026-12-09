@@ -1,0 +1,23 @@
+[project]
+name = "polysoup"
+version = "1.0.0"
+description = "A deterministic kinetic simulator of flat lattice molecules (polyominoes) with reversible contacts and irreversible bonds"
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Matthew Scott" }]
+requires-python = ">=3.13"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=9.0.1", "ruff>=0.9.0", "pyright>=1.1.414"]
+
+[project.urls]
+Repository = "https://github.com/MattSScott/polysoup"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["python"]
+include = ["polysoup*"]

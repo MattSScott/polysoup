@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use polysoup, please cite it as below."
+title: "polysoup: a deterministic kinetic simulator of polyomino molecules"
+authors:
+  - family-names: Scott
+    given-names: Matthew
+version: 1.0.0
+date-released: 2026-12-10
+license: MIT
+repository-code: "https://github.com/MattSScott/polysoup"
+abstract: >-
+  polysoup simulates rigid flat lattice molecules (polyominoes) in a well-mixed tank. Complexes meet at mass-action
+  rates; sides hold, stay neutral or refuse by declared chemistry tables; contacts switch on and off at Boltzmann odds
+  (detailed balance); bonds form irreversibly over an Arrhenius barrier under declared drives. Deterministic by
+  construction (SplitMix64, exactly rounded sums, no set-order dependence).

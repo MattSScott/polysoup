@@ -1,0 +1,17 @@
+{
+  "pythonVersion": "3.13",
+  "include": ["polysoup"],
+  "typeCheckingMode": "standard",
+  "strict": [
+    "polysoup/lattice.py",
+    "polysoup/chemistry.py",
+    "polysoup/entities",
+    "polysoup/indexed_set.py",
+    "polysoup/soup.py",
+    "polysoup/mechanisms.py",
+    "polysoup/clock.py",
+    "polysoup/rng.py",
+    "polysoup/chemostat.py",
+    "polysoup/benchmarks"
+  ]
+}

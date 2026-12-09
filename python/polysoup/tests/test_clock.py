@@ -1,0 +1,146 @@
+"""Tests for the mechanisms and the clock: rates by hand, and a random soup checked after every event."""
+
+import math
+from collections import Counter
+
+import pytest
+
+from polysoup.chemistry import Chemistry, Label, Sides
+from polysoup.clock import Clock
+from polysoup.entities.cell import Cell
+from polysoup.entities.complex import Complex
+from polysoup.entities.molecule import Molecule
+from polysoup.lattice import Pose, Vector
+from polysoup.mechanisms import Binding, Conditions, Fusion, SwitchOff, SwitchOn
+from polysoup.rng import Rng
+from polysoup.soup import Soup
+from polysoup.tests.invariants import check_connected, check_soup
+
+CONDITIONS = Conditions(temperature=0.6, volume=40, activation=0.5, alpha=0.0)
+
+
+def test_binding_rate_of_the_walkthrough_by_hand(complex_b: Complex, complex_p: Complex, chemistry: Chemistry):
+    soup = Soup()
+    soup.enter(complex_b)
+    soup.enter(complex_p)
+    # exposed: 3 sides 1 (B), 2 sides -1 (P); 1 holds -1: 3 x 2 unordered pairs, each meeting 2/40 x on-chance
+    expected = 6 * (2 / 40) * CONDITIONS.on_chance
+    assert abs(Binding(chemistry).rate(soup, CONDITIONS) - expected) < 1e-12
+
+
+def random_soup(seed: int, monomers: int) -> tuple[Soup, Chemistry]:
+    """Monomers with random sticky and bonding sides, each its own complex."""
+    chemistry = Chemistry(hold=[(0, 0), (1, -1)], refuse=[(1, 1)], bond=[(0, 0)])
+    rng = Rng(seed)
+    soup = Soup()
+    bind_options: list[Label] = [0, 1, -1, None]
+    fuse_options: list[Label] = [0, None, None]
+
+    def four(options: list[Label]) -> Sides:
+        return (
+            options[rng.below(len(options))],
+            options[rng.below(len(options))],
+            options[rng.below(len(options))],
+            options[rng.below(len(options))],
+        )
+
+    for cell_id in range(1, monomers + 1):
+        cell = Cell(cell_id, bind_chemistry=four(bind_options), fuse_chemistry=four(fuse_options))
+        soup.enter(Complex(Molecule(cell), chemistry))
+    return soup, chemistry
+
+
+def test_a_random_soup_stays_sound_after_every_event():
+    tally: Counter[str] = Counter()
+    for seed in (1, 2, 3):
+        soup, chemistry = random_soup(seed, monomers=24)
+        clock = Clock([Binding(chemistry), SwitchOn(), SwitchOff(), Fusion()], CONDITIONS)
+        rng = Rng(100 + seed)
+        for _ in range(1500):
+            rates = clock.rates(soup)
+            if sum(rates) == 0:
+                break
+            tally[clock.fire(soup, rng, rates)] += 1
+            check_soup(soup)
+            for body in soup.complexes.values():
+                check_connected(body)
+    for outcome in ("bind: bound", "switch on: on", "switch off: off", "switch off: parted", "fuse: fused"):
+        assert tally[outcome] > 0, f"never saw {outcome}: {tally}"
+
+
+def test_the_same_seed_gives_the_same_run():
+    tallies = []
+    for _ in range(2):
+        soup, chemistry = random_soup(5, monomers=20)
+        clock = Clock([Binding(chemistry), SwitchOn(), SwitchOff(), Fusion()], CONDITIONS)
+        tallies.append(clock.run(soup, Rng(9), duration=5.0))
+    assert tallies[0] == tallies[1] and sum(tallies[0].values()) > 0
+
+
+def fixed_pair(rows: tuple[list[int], list[int]], conditions: Conditions) -> tuple[Soup, Clock]:
+    """Two complexes with every side sticky, each one bonded straight row of these cells, alone in a tank."""
+    chemistry = Chemistry(hold=[(0, 0)])
+    soup = Soup()
+    for cell_ids in rows:
+        molecule = Molecule(Cell(cell_ids[0], bind_chemistry=(0, 0, 0, 0)))
+        for step, cell_id in enumerate(cell_ids[1:], start=1):
+            molecule.absorb(Molecule(Cell(cell_id, bind_chemistry=(0, 0, 0, 0))), Pose(0, Vector(step, 0)))
+            molecule.bond(cell_id - 1, cell_id)
+        soup.enter(Complex(molecule, chemistry))
+    return soup, Clock([Binding(chemistry), SwitchOn(), SwitchOff()], conditions)
+
+
+def time_bound_and_free(soup: Soup, clock: Clock, rng: Rng, events: int) -> tuple[float, float, Counter[str]]:
+    """Time spent as one complex and as two, summed exactly between events, and the tally."""
+    time_bound = time_free = 0.0
+    tally: Counter[str] = Counter()
+    for _ in range(events):
+        rates = clock.rates(soup)
+        wait = rng.exponential(sum(rates))
+        if len(soup.complexes) == 1:
+            time_bound += wait
+        else:
+            time_free += wait
+        tally[clock.fire(soup, rng, rates)] += 1
+    return time_bound, time_free, tally
+
+
+@pytest.mark.parametrize("alpha", [0.0, 1.0])
+def test_two_monomers_spend_the_exact_ratio_of_time_bound(alpha: float):
+    # detailed balance: bound / free time = 32 f / V, f = e^(1/T) - 1 (16 side pairs, one contact each)
+    conditions = Conditions(temperature=1.0, volume=40, activation=1.0, alpha=alpha)
+    soup, clock = fixed_pair(([1], [2]), conditions)
+    time_bound, time_free, _ = time_bound_and_free(soup, clock, Rng(2026), 60_000)
+    expected = 32 * (math.e - 1) / conditions.volume
+    assert abs(time_bound / time_free / expected - 1) < 0.03, (time_bound / time_free, expected)
+
+
+@pytest.mark.parametrize("alpha", [0.0, 1.0])
+def test_two_dominoes_spend_the_exact_ratio_of_time_bound(alpha: float):
+    # B's places against A, by hand: 32 (8 per turn); 4 lie flush with 2 contacts, 28 have 1. A place with n contacts
+    # weighs (1 + f)^n - 1, each times 2 / V: mobility must not move it (meeting and leaving share the same mobility)
+    conditions = Conditions(temperature=1.0, volume=40, activation=1.0, alpha=alpha)
+    soup, clock = fixed_pair(([1, 2], [3, 4]), conditions)
+    time_bound, time_free, _ = time_bound_and_free(soup, clock, Rng(2027), 100_000)
+    f = math.e - 1
+    expected = 2 / conditions.volume * (28 * f + 4 * ((1 + f) ** 2 - 1))
+    assert abs(time_bound / time_free / expected - 1) < 0.03, (time_bound / time_free, expected)
+
+
+def test_two_dominoes_meet_at_their_mean_mobility():
+    # alpha = 1: each domino moves 2^(-1/2) times a sweep, so 36 side pairs (all fit) each meet at 2/40 x 2^(-1/2)
+    conditions = Conditions(temperature=1.0, volume=40, activation=1.0, alpha=1.0)
+    soup, clock = fixed_pair(([1, 2], [3, 4]), conditions)
+    _, time_free, tally = time_bound_and_free(soup, clock, Rng(2028), 100_000)
+    expected = 36 * conditions.side_meeting * conditions.mean_mobility(2, 2) * conditions.on_chance
+    assert abs(tally["bind: bound"] / time_free / expected - 1) < 0.03, (tally["bind: bound"] / time_free, expected)
+    assert tally["bind: missed"] > 0 and tally["switch off: stayed"] > 0
+
+
+def test_mobility_is_one_for_a_monomer_and_falls_with_size():
+    conditions = Conditions(temperature=1.0, volume=40, activation=1.0, alpha=1.0)
+    assert conditions.mobility(1) == 1 and conditions.mobility(4) == 0.5
+    assert conditions.mean_mobility(1, 1) == 1 and conditions.mean_mobility(4, 4) == 0.5
+    assert Conditions(temperature=1.0, volume=40, activation=1.0, alpha=0.0).mean_mobility(1000, 7) == 1
+    with pytest.raises(ValueError):
+        Conditions(temperature=1.0, volume=40, activation=1.0, alpha=-1.0)
