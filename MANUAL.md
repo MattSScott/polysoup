@@ -193,7 +193,7 @@ frame (section 4), re-owned and bonded. Cell positions and the occupancy map are
 has a barrier $E$ before its cell first reacts and one after (the first-shell substitution effect; Gordon & Scantlebury
 1964). A touching pair fuses across the lower of its two facing sites', $\min(E_1, E_2)$: one reactive partner is
 enough (a modelling choice). A cell's barriers are species data, an (initial, post-reaction) pair per fuse side in
-`CellChemistry.barriers`; the cell starts at the initial values (`Cell.fuse_barriers`, its only changing state). After
+`CellChemistry.barriers`; the cell starts at the initial values (`Cell.fusion_barriers`, its only changing state). After
 a fusion both partners `react()`: every fuse side takes its post-reaction barrier.
 - **Equal pairs** are Flory's equal reactivity and 1.0's uniform $E_a$: the default.
 - **$(\infty, E_a)$** is a dormant site that a fusion on its cell activates. Inert tiles plus an initiator whose site
@@ -277,10 +277,10 @@ made + washed + held after every sweep.
 |---|---|
 | `lattice.py` | `Direction`, `Vector`, `STEP`; `opposite`, `across`; `Pose`, `IDENTITY`, `placement` |
 | `chemistry.py` | `Label`, `Sides`; `Chemistry` |
-| `entities/cell.py` | `CellId`; `CellChemistry` (bind, fuse, barriers: fixed); `Cell` (id, chemistry, `fuse_barriers`; `react`); `Side` (cell id, own side, label) |
+| `entities/cell.py` | `CellId`; `CellChemistry` (bind, fuse, barriers: fixed); `Cell` (id, chemistry, `fusion_barriers`; `react`); `Side` (cell id, own side, label) |
 | `entities/frame.py` | `Frame[Child, Kind]`: children with poses; `absorb` (template method) and the `absorbed` hook; `ordered_pair` |
 | `entities/molecule.py` | `MoleculeId`, `Bond`; `Molecule(Frame[Cell, Molecule])` |
-| `entities/complex.py` | `Edge`, `Touch`; `Complex(Frame[Molecule, Complex])`: net poses, occupancy, contact edges, link counts; `touch_fuse_barrier`, `edge_touch` |
+| `entities/complex.py` | `Edge`, `Touch`; `Complex(Frame[Molecule, Complex])`: net poses, occupancy, contact edges, link counts; `touch_fusion_barrier`, `edge_touch` |
 | `soup.py` | `Soup`: complexes, the catalogue `exposed_by_label` and the draw lists `off_edges`, `on_edges`, `bondable`; the events `bind`, `switch_on`, `switch_off` and `part`, `fuse`; `enter`, `leave`; touches and exposed sides |
 | `mechanisms.py` | `Conditions` (T, V, alpha, H, S, A; `contact_free_energy`, the chances they give, `fusion_chance`, `mobility`, `side_meeting`, `mean_mobility`); `Binding`, `SwitchOn`, `SwitchOff`, `Fusion`, each a `rate` and an `attempt` |
 | `clock.py` | `Clock`: Gillespie's direct method, `rates`, `fire`, `run` |
@@ -361,10 +361,10 @@ from polysoup.rng import Rng
 from polysoup.soup import Soup
 
 chemistry = Chemistry(hold=[(0, 0)], bond=[(0, 0)])       # label 0 sticks to and bonds with label 0
-FUSE_BARRIERS = ((2.0, 2.0),) * 4  # each side's fusion barrier, before and after reacting
+FUSION_BARRIERS = ((2.0, 2.0),) * 4  # each side's fusion barrier, before and after reacting
 soup = Soup()
 for cell_id in range(1, 101):                              # sides listed UP, RIGHT, DOWN, LEFT
-    cell = Cell(cell_id, CellChemistry((0, 0, 0, 0), (0, 0, 0, 0), FUSE_BARRIERS))
+    cell = Cell(cell_id, CellChemistry((0, 0, 0, 0), (0, 0, 0, 0), FUSION_BARRIERS))
     soup.enter(Complex(Molecule(cell), chemistry))
 
 conditions = Conditions(temperature=0.5, volume=2000, alpha=1.0)

@@ -12,10 +12,10 @@ from polysoup.soup import Soup
 
 # Label 0 holds label 0 (sticky) and bonds with label 0. Sides are listed UP, RIGHT, DOWN, LEFT.
 chemistry = Chemistry(hold=[(0, 0)], bond=[(0, 0)])
-FUSE_BARRIERS = ((2.0, 2.0),) * 4  # each side's fusion barrier, before and after reacting
+FUSION_BARRIERS = ((2.0, 2.0),) * 4  # each side's fusion barrier, before and after reacting
 soup = Soup()
 for cell_id in range(1, 101):
-    cell = Cell(cell_id, CellChemistry((0, 0, 0, 0), (0, 0, 0, 0), FUSE_BARRIERS))
+    cell = Cell(cell_id, CellChemistry((0, 0, 0, 0), (0, 0, 0, 0), FUSION_BARRIERS))
     soup.enter(Complex(Molecule(cell), chemistry))
 
 conditions = Conditions(temperature=0.5, volume=2000, alpha=1.0)

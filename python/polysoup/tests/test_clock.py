@@ -17,7 +17,7 @@ from polysoup.soup import Soup
 from polysoup.tests.invariants import check_connected, check_soup
 
 CONDITIONS = Conditions(temperature=0.6, volume=40, alpha=0.0)
-BARRIER = 0.5  # every fuse site's barrier, before and after reacting: v1.0.0's uniform E_a
+BARRIER = 0.5  # every fusion site's barrier, before and after reacting: v1.0.0's uniform E_a
 
 
 def fused_chemistry(bind: Sides, fuse: Sides) -> CellChemistry:

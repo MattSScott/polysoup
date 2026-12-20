@@ -220,7 +220,7 @@ def test_edge_touch_reads_the_direction_from_the_cells():
     (body,) = soup.complexes.values()
     touch = body.edge_touch((70, 71))
     assert body.cell_position(71) - body.cell_position(70) == STEP[touch.direction]
-    assert body.touch_fuse_barrier(touch) == 0.5  # min(0.5, infinity)
+    assert body.touch_fusion_barrier(touch) == 0.5  # min(0.5, infinity)
 
 
 def test_rotated_cells_fuse_across_the_sides_that_face_each_other():
@@ -237,7 +237,7 @@ def test_rotated_cells_fuse_across_the_sides_that_face_each_other():
             side for side in range(4) if body.cell_pose[2].to_parent_direction(side) == opposite(direction)
         )
         assert touch.direction == direction
-        assert body.touch_fuse_barrier(touch) == 10.0 + min(first_side, second_side)
+        assert body.touch_fusion_barrier(touch) == 10.0 + min(first_side, second_side)
         body.cell(1).react()
         body.cell(2).react()
-        assert body.touch_fuse_barrier(touch) == 20.0 + min(first_side, second_side)
+        assert body.touch_fusion_barrier(touch) == 20.0 + min(first_side, second_side)

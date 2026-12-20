@@ -173,7 +173,7 @@ class Fusion(Mechanism):
         """A pair uniformly; kept with its fusion's rate over the ceiling's, e^(-(E - E_lowest) / T)."""
         edge = soup.bondable.at(rng.below(len(soup.bondable)))
         body = soup.edge_complex(edge)
-        barrier = body.touch_fuse_barrier(body.edge_touch(edge))
+        barrier = body.touch_fusion_barrier(body.edge_touch(edge))
         if barrier < self.lowest_barrier:
             raise ValueError(f"barrier {barrier} is below the run's lowest, {self.lowest_barrier}")
         keep = math.exp(-(barrier - self.lowest_barrier) / conditions.temperature)

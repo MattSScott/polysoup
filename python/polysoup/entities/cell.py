@@ -30,11 +30,11 @@ class Cell:
 
     id: CellId
     chemistry: CellChemistry = CellChemistry()
-    fuse_barriers: list[float | None] = field(init=False)  # the state: per own side, None where it cannot fuse
+    fusion_barriers: list[float | None] = field(init=False)  # the state: per own side, None where it cannot fuse
 
     def __post_init__(self) -> None:
         """A fresh cell's barriers are its chemistry's initial ones (None on a side that cannot fuse)."""
-        self.fuse_barriers = [None if barrier is None else barrier[0] for barrier in self.chemistry.barriers]
+        self.fusion_barriers = [None if barrier is None else barrier[0] for barrier in self.chemistry.barriers]
 
     def bind_label(self, direction: Direction, pose: Pose) -> Label:
         """The bind label of the side facing `direction` in the parent it is placed in by `pose`."""
@@ -46,10 +46,10 @@ class Cell:
         own_side = pose.to_local_direction(direction)
         return self.chemistry.fuse[own_side]
 
-    def fuse_barrier(self, direction: Direction, pose: Pose) -> float:
+    def fusion_barrier(self, direction: Direction, pose: Pose) -> float:
         """The fusion barrier of the side facing `direction` in the parent it is placed in by `pose`."""
         own_side = pose.to_local_direction(direction)
-        barrier = self.fuse_barriers[own_side]
+        barrier = self.fusion_barriers[own_side]
         if barrier is None:
             raise ValueError(f"cell {self.id}: side {own_side} has no fuse label, so no fusion barrier")
         return barrier
@@ -58,7 +58,7 @@ class Cell:
         """The cell has reacted (fused): its fuse sides take their post-reaction barriers (the substitution law)."""
         for side, barrier in enumerate(self.chemistry.barriers):
             if barrier is not None:
-                self.fuse_barriers[side] = barrier[1]
+                self.fusion_barriers[side] = barrier[1]
 
 
 @dataclass(frozen=True, slots=True)

@@ -117,7 +117,7 @@ def check_soup(soup: Soup) -> None:
                 bonded = same_molecule and (cell_id, neighbour_id) in body.child(molecule_id).bonds
                 if not body.chemistry.bonds(cell_label, neighbour_label) or bonded:
                     continue
-                if body.touch_fuse_barrier(Touch(cell_id, direction, neighbour_id)) < math.inf:  # dormant: unlisted
+                if body.touch_fusion_barrier(Touch(cell_id, direction, neighbour_id)) < math.inf:  # dormant: unlisted
                     rebuilt_bondable.add((cell_id, neighbour_id))
     assert set(soup.on_edges.items) == rebuilt_on, "on-edges"
     assert set(soup.off_edges.items) == rebuilt_off, "off-edges"

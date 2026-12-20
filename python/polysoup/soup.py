@@ -221,7 +221,7 @@ class Soup:
         same_molecule = body.cell_molecule[touch.neighbour_id] == molecule_id
         if same_molecule and touch.edge in body.child(molecule_id).bonds:
             return False
-        return body.touch_fuse_barrier(touch) < inf
+        return body.touch_fusion_barrier(touch) < inf
 
     def exposed_sides(self, body: Complex) -> list[Side]:
         """Every labelled side of a complex facing an empty site."""
