@@ -67,7 +67,7 @@ class Conditions:
 
     def weld_chance(self, barrier: float) -> float:
         """The chance one try crosses a weld's barrier at this temperature (Arrhenius): A e^(-E / T). The barrier
-        belongs to the pair of sites, min of the two (card chain-growth welds), not to the tank."""
+        belongs to the pair of sites, min of the two (card per-site weld barriers), not to the tank."""
         return self.weld_prefactor * math.exp(-barrier / self.temperature)
 
 

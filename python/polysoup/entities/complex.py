@@ -79,7 +79,7 @@ class Complex(Frame[Molecule, "Complex"]):
         return self.cell(cell_id).fuse_label(direction, self.cell_pose[cell_id])
 
     def touch_weld_barrier(self, touch: Touch) -> float:
-        """The barrier a weld across this touch crosses: the lower of its two facing sites (card chain-growth welds)."""
+        """The barrier a weld across this touch crosses: the lower of its two facing sites (card per-site weld barriers)."""
         cell_barrier = self.cell(touch.cell_id).weld_barrier(touch.direction, self.cell_pose[touch.cell_id])
         neighbour_pose = self.cell_pose[touch.neighbour_id]
         neighbour_barrier = self.cell(touch.neighbour_id).weld_barrier(opposite(touch.direction), neighbour_pose)

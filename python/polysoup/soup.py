@@ -212,7 +212,7 @@ class Soup:
 
     def can_fuse(self, body: Complex, touch: Touch) -> bool:
         """Whether two touching cells could weld: their facing fuse labels bond, they are not bonded yet, and their
-        barrier is finite (a dormant pair never welds, card chain-growth welds)."""
+        barrier is finite (a dormant pair never welds, card per-site weld barriers)."""
         cell_label = body.cell_fuse_label(touch.cell_id, touch.direction)
         neighbour_label = body.cell_fuse_label(touch.neighbour_id, opposite(touch.direction))
         if not body.chemistry.bonds(cell_label, neighbour_label):

@@ -159,7 +159,8 @@ def test_binding_lists_a_bondable_pair_and_fusion_bonds_it(chemistry: Chemistry)
     check_soup(soup)
 
 
-# Chain-growth welds (card chain_growth_welds.md): a tile's sides are dormant (infinite barrier) until it reacts.
+# Per-site weld barriers (card per_site_weld_barriers.md): tiles whose sides are dormant (infinite barrier) until the
+# tile reacts, one chemistry the engine allows; chain growth from the START follows.
 CHAIN = Chemistry(hold=[(1, -1)], bond=[(1, -1)])
 TILE_SIDES = (None, 1, None, -1)  # RIGHT 1, LEFT -1: sticks and bonds rightward
 
