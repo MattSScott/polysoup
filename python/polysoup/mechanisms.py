@@ -13,12 +13,11 @@ from polysoup.soup import Outcome, Soup
 
 @dataclass(frozen=True, slots=True)
 class Conditions:
-    """The tank's settings: temperature T, volume V in places (squares times turns), the bond's barrier E_a, and
-    alpha, how fast a complex's mobility falls with its size (1 Stokes-Einstein, 0 every complex alike)."""
+    """The tank's settings: temperature T, volume V in places (squares times turns), and alpha, how fast a complex's
+    mobility falls with its size (1 Stokes-Einstein, 0 every complex alike). Weld barriers belong to cells, not here."""
 
     temperature: float
     volume: int
-    activation: float
     alpha: float
     enthalpy: float = 1.0  # H: the energy a contact releases when it forms
     entropy: float = 0.0  # S: the freedom a contact costs; H = 1, S = 0 is v1.0.0's contact exactly
@@ -60,10 +59,10 @@ class Conditions:
         """How often two complexes move, as a share of how often two monomers do: (D_A + D_B) / 2, at most 1."""
         return (self.mobility(first_cells) + self.mobility(second_cells)) / 2
 
-    @property
-    def crossing_chance(self) -> float:
-        """The chance one try crosses the bond's barrier (Arrhenius): A e^(-E_a / T)."""
-        return self.weld_prefactor * math.exp(-self.activation / self.temperature)
+    def weld_chance(self, barrier: float) -> float:
+        """The chance one try crosses a weld's barrier at this temperature (Arrhenius): A e^(-E / T). The barrier
+        belongs to the pair of sites, min of the two (card chain-growth welds), not to the tank."""
+        return self.weld_prefactor * math.exp(-barrier / self.temperature)
 
 
 class Mechanism(ABC):
@@ -156,9 +155,22 @@ class Fusion(Mechanism):
 
     name = "fuse"
 
+    def __init__(self, lowest_barrier: float) -> None:
+        self.lowest_barrier = lowest_barrier  # no pair in the run welds more easily: the rate's ceiling
+
     def rate(self, soup: Soup, conditions: Conditions) -> float:
-        return len(soup.bondable) * conditions.crossing_chance
+        """Every listed pair tries at the easiest weld's rate; harder pairs are thinned in the attempt."""
+        return len(soup.bondable) * conditions.weld_chance(self.lowest_barrier)
 
     def attempt(self, soup: Soup, conditions: Conditions, rng: Rng) -> Outcome:
-        first_cell, second_cell = soup.bondable.at(rng.below(len(soup.bondable)))
+        """A pair uniformly; kept with its weld's rate over the ceiling's, e^(-(E - E_lowest) / T)."""
+        edge = soup.bondable.at(rng.below(len(soup.bondable)))
+        body = soup.edge_complex(edge)
+        barrier = body.touch_weld_barrier(body.edge_touch(edge))
+        if barrier < self.lowest_barrier:
+            raise ValueError(f"barrier {barrier} is below the run's lowest, {self.lowest_barrier}")
+        keep = math.exp(-(barrier - self.lowest_barrier) / conditions.temperature)
+        if not rng.chance(keep):
+            return Outcome.MISSED  # a harder weld than the easiest: this try didn't cross
+        first_cell, second_cell = edge
         return soup.fuse(first_cell, second_cell)

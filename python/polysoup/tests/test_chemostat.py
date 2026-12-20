@@ -39,7 +39,7 @@ def test_the_ledger_balances_in_a_reacting_tank():
     soup = Soup()
     chemostat = Chemostat(0.02, [STICKY], chemistry, first_cell_id=1)
     clock = Clock(
-        [Binding(chemistry), SwitchOn(), SwitchOff(), Fusion()], Conditions(0.5, 400, activation=0.5, alpha=0.0)
+        [Binding(chemistry), SwitchOn(), SwitchOff(), Fusion(lowest_barrier=0.5)], Conditions(0.5, 400, alpha=0.0)
     )
     rng = Rng(21)
     bonds_made = 0

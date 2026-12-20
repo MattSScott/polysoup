@@ -112,7 +112,7 @@ def run_tank(job: tuple[str, float, int, int]) -> str:
     os.nice(19)  # lowest priority: the machine is shared
     tank = TANKS[name]
     soup = filled_soup(tank)
-    conditions = Conditions(tank.temperature, tank.volume, 0.0, alpha)
+    conditions = Conditions(tank.temperature, tank.volume, alpha)
     clock = Clock([Binding(tank.chemistry()), SwitchOn(), SwitchOff()], conditions)
     rng = Rng(seed)
     started = time.time()

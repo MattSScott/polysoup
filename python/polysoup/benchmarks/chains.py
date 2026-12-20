@@ -93,7 +93,7 @@ def time_by_register(job: tuple[str, float, int, int]) -> str:
     soup = Soup()
     soup.enter(Complex(chain(TEMPLATE_ID, pair.template, top=True), chemistry))
     soup.enter(Complex(chain(PROBE_ID, pair.probe, top=False), chemistry))
-    clock = Clock([Binding(chemistry), SwitchOn(), SwitchOff()], Conditions(temperature, VOLUME, 0.0, alpha=0.0))
+    clock = Clock([Binding(chemistry), SwitchOn(), SwitchOff()], Conditions(temperature, VOLUME, alpha=0.0))
     rng = Rng(seed)
     started, now, events = time.time(), 0.0, 0
     time_at: defaultdict[str, float] = defaultdict(float)

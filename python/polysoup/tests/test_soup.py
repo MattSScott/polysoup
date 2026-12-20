@@ -1,12 +1,15 @@
 """Tests for the soup: complexes entering and leaving, and the catalogue of exposed sides."""
 
+import math
+from itertools import pairwise
+
 import pytest
 
 from polysoup.chemistry import Chemistry
 from polysoup.entities.cell import Cell, CellChemistry, Side
 from polysoup.entities.complex import Complex
 from polysoup.entities.molecule import Molecule
-from polysoup.lattice import Pose
+from polysoup.lattice import STEP, Pose
 from polysoup.soup import Soup
 from polysoup.tests.invariants import check_connected, check_soup
 
@@ -154,3 +157,66 @@ def test_binding_lists_a_bondable_pair_and_fusion_bonds_it(chemistry: Chemistry)
     assert {label: set(listed.items) for label, listed in soup.exposed_by_label.items()} == catalogue_before
     assert soup.cell_complex == cell_map_before  # nothing moved
     check_soup(soup)
+
+
+# Chain-growth welds (card chain_growth_welds.md): a tile's sides are dormant (infinite barrier) until it reacts.
+CHAIN = Chemistry(hold=[(1, -1)], bond=[(1, -1)])
+TILE_SIDES = (None, 1, None, -1)  # RIGHT 1, LEFT -1: sticks and bonds rightward
+
+
+def start_cell(cell_id: int) -> Cell:
+    """The initiator: one active site on its right."""
+    return Cell(cell_id, CellChemistry((None, 1, None, None), (None, 1, None, None), (None, (0.5, 0.5), None, None)))
+
+
+def tile_cell(cell_id: int) -> Cell:
+    """A tile: both sites dormant, active once it has reacted."""
+    barriers = (None, (math.inf, 0.5), None, (math.inf, 0.5))
+    return Cell(cell_id, CellChemistry(TILE_SIDES, TILE_SIDES, barriers))
+
+
+def stop_cell(cell_id: int) -> Cell:
+    """The cap: its left site dormant for good, so only an active chain end welds to it."""
+    sides = (None, None, None, -1)
+    return Cell(cell_id, CellChemistry(sides, sides, (None, None, None, (math.inf, math.inf))))
+
+
+def chain_soup(*cells: Cell) -> Soup:
+    """Each cell its own complex, then each stuck to the next, left to right."""
+    soup = Soup()
+    for cell in cells:
+        soup.enter(Complex(Molecule(cell), CHAIN))
+    for left, right in pairwise(cells):
+        assert soup.bind(Side(left.id, 1, 1), Side(right.id, 3, -1)) == "bound"
+    return soup
+
+
+def test_two_dormant_tiles_touch_but_never_list_a_weld():
+    soup = chain_soup(tile_cell(71), tile_cell(72))
+    assert soup.on_edges.items == [(71, 72)] and not soup.bondable.items  # a contact, not a weld
+    check_soup(soup)
+
+
+def test_a_weld_moves_the_active_site_one_cell():
+    soup = chain_soup(start_cell(70), tile_cell(71), tile_cell(72))
+    assert soup.bondable.items == [(70, 71)]  # only the START's site is active
+    assert soup.fuse(70, 71) == "fused"
+    assert soup.bondable.items == [(71, 72)]  # tile 71 reacted: its right site is the chain end now
+    check_soup(soup)
+
+
+def test_the_stop_welds_only_to_an_active_chain_end():
+    soup = chain_soup(tile_cell(71), stop_cell(79))
+    assert not soup.bondable.items  # a lone tile beside the STOP: both sites dormant
+    soup = chain_soup(start_cell(70), tile_cell(71), stop_cell(79))
+    soup.fuse(70, 71)
+    assert soup.bondable.items == [(71, 79)]  # the chain end is active: termination
+    check_soup(soup)
+
+
+def test_edge_touch_reads_the_direction_from_the_cells():
+    soup = chain_soup(start_cell(70), tile_cell(71))
+    (body,) = soup.complexes.values()
+    touch = body.edge_touch((70, 71))
+    assert body.cell_position(71) - body.cell_position(70) == STEP[touch.direction]
+    assert body.touch_weld_barrier(touch) == 0.5  # min(0.5, infinity)
