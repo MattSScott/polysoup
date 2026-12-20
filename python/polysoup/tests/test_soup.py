@@ -160,7 +160,7 @@ def test_binding_lists_a_bondable_pair_and_fusion_bonds_it(chemistry: Chemistry)
 
 
 # Per-site fusion barriers (card per_site_fusion_barriers.md): tiles whose sides are dormant (infinite barrier)
-# until the tile reacts, one chemistry the engine allows; chain growth from the START follows.
+# until the tile fuses, one chemistry the engine allows; chain growth from the START follows.
 CHAIN = Chemistry(hold=[(1, -1)], bond=[(1, -1)])
 TILE_SIDES = (None, 1, None, -1)  # RIGHT 1, LEFT -1: sticks and bonds rightward
 
@@ -171,7 +171,7 @@ def start_cell(cell_id: int) -> Cell:
 
 
 def tile_cell(cell_id: int) -> Cell:
-    """A tile: both sites dormant, active once it has reacted."""
+    """A tile: both sites dormant, active once it has fused."""
     barriers = (None, (math.inf, 0.5), None, (math.inf, 0.5))
     return Cell(cell_id, CellChemistry(TILE_SIDES, TILE_SIDES, barriers))
 
@@ -202,7 +202,7 @@ def test_a_fusion_moves_the_active_site_one_cell():
     soup = chain_soup(start_cell(70), tile_cell(71), tile_cell(72))
     assert soup.bondable.items == [(70, 71)]  # only the START's site is active
     assert soup.fuse(70, 71) == "fused"
-    assert soup.bondable.items == [(71, 72)]  # tile 71 reacted: its right site is the chain end now
+    assert soup.bondable.items == [(71, 72)]  # tile 71 fused: its right site is the chain end now
     check_soup(soup)
 
 
@@ -224,7 +224,7 @@ def test_edge_touch_reads_the_direction_from_the_cells():
 
 
 def test_rotated_cells_fuse_across_the_sides_that_face_each_other():
-    """Each side its own barrier (10 + side, 20 + side after reacting): every turn of both cells, every direction."""
+    """Each side its own barrier (10 + side, 20 + side after fusing): every turn of both cells, every direction."""
     chemistry = CellChemistry((1, 2, 3, 4), (1, 2, 3, 4), ((10.0, 20.0), (11.0, 21.0), (12.0, 22.0), (13.0, 23.0)))
     for first_turns, second_turns, direction in product(range(4), range(4), range(4)):
         body = Complex(Molecule(Cell(1, chemistry)), CHAIN, Pose(first_turns, Vector(3, 3)))
@@ -238,6 +238,6 @@ def test_rotated_cells_fuse_across_the_sides_that_face_each_other():
         )
         assert touch.direction == direction
         assert body.touch_fusion_barrier(touch) == 10.0 + min(first_side, second_side)
-        body.cell(1).react()
-        body.cell(2).react()
+        body.cell(1).apply_substitution_effect()
+        body.cell(2).apply_substitution_effect()
         assert body.touch_fusion_barrier(touch) == 20.0 + min(first_side, second_side)

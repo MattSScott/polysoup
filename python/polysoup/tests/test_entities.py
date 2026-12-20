@@ -339,14 +339,15 @@ def test_fusion_inside_a_complex_moves_nothing(chemistry: Chemistry):
     assert big_pose.compose(big_molecule.child_pose(11)) == net_pose_before
 
 
-def test_a_cell_starts_at_its_initial_barriers_and_react_moves_it_to_post_reaction():
-    """Substitution law: initial barriers on construction; react() sets every fuse side to its post-reaction barrier."""
+def test_a_cell_starts_at_its_initial_barriers_and_fusing_moves_it_to_post_fusion():
+    """Substitution effect: initial barriers on construction; once fused, every fuse side takes its post-fusion
+    barrier."""
     inert_tile = CellChemistry(
         (None, 1, None, -1), (None, 1, None, -1), (None, (math.inf, 1.75), None, (math.inf, 1.75))
     )
     cell = Cell(7, inert_tile)
     assert cell.fusion_barriers == [None, math.inf, None, math.inf]
-    cell.react()
+    cell.apply_substitution_effect()
     assert cell.fusion_barriers == [None, 1.75, None, 1.75]
 
 

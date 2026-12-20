@@ -17,11 +17,11 @@ from polysoup.soup import Soup
 from polysoup.tests.invariants import check_connected, check_soup
 
 CONDITIONS = Conditions(temperature=0.6, volume=40, alpha=0.0)
-BARRIER = 0.5  # every fusion site's barrier, before and after reacting: v1.0.0's uniform E_a
+BARRIER = 0.5  # every fusion site's barrier, before and after fusing: v1.0.0's uniform E_a
 
 
 def fused_chemistry(bind: Sides, fuse: Sides) -> CellChemistry:
-    """A chemistry whose fuse sides all fuse at the test conditions' barrier, before and after reacting."""
+    """A chemistry whose fuse sides all fuse at the test conditions' barrier, before and after fusing."""
     barrier = (BARRIER, BARRIER)
     barriers = tuple(None if label is None else barrier for label in fuse)
     return CellChemistry(bind, fuse, barriers)  # type: ignore[arg-type]

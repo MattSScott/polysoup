@@ -136,8 +136,8 @@ class Soup:
         for edge in body.fuse(first_cell, second_cell):  # a join's seam: those contacts are inside one molecule now
             self.on_edges.discard(edge)
             self.off_edges.discard(edge)
-        body.cell(first_cell).react()  # the substitution law: both partners have reacted
-        body.cell(second_cell).react()
+        body.cell(first_cell).apply_substitution_effect()  # both partners have fused
+        body.cell(second_cell).apply_substitution_effect()
         self.relist_fusions(body, first_cell)
         self.relist_fusions(body, second_cell)
         return Outcome.FUSED  # nothing moved, so the catalogue and cell map stay as they are
@@ -201,7 +201,7 @@ class Soup:
             self.bondable.discard(touch.edge)
 
     def relist_fusions(self, body: Complex, cell_id: CellId) -> None:
-        """A cell has reacted, so its pairs' barriers may have changed: list pairs that can now fuse, drop those that
+        """A cell has fused, so its pairs' barriers may have changed: list pairs that can now fuse, drop those that
         can't. Pairs already listed stay where they are, so the draw order (and the null's stream) is untouched."""
         for direction, neighbour_id in body.cell_neighbours(cell_id):
             touch = Touch(cell_id, direction, neighbour_id)

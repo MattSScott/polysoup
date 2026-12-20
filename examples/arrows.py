@@ -15,7 +15,7 @@ from polysoup.soup import Soup
 ARROW = "↑→↓←"  # a cell's facing: UP 0, RIGHT 1, DOWN 2, LEFT 3
 
 chemistry = Chemistry(hold=[(1, -1), (2, -2)], bond=[(0, 0)])  # 1 sticks to -1, 2 to -2
-FUSION_BARRIERS = ((3.0, 3.0),) * 4  # each side's fusion barrier, before and after reacting
+FUSION_BARRIERS = ((3.0, 3.0),) * 4  # each side's fusion barrier, before and after fusing
 soup = Soup()
 for cell_id in range(1, 201):
     cell = Cell(cell_id, CellChemistry((1, 2, -2, -1), (0, 0, 0, 0), FUSION_BARRIERS))

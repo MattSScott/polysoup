@@ -6,7 +6,7 @@ go and bond, at rates that satisfy detailed balance. The package is `python/poly
 **New in 1.1 (breaking).** Contacts carry a free energy $G = H - TS$, and fusion barriers belong to cells, not the tank.
 - `Conditions` loses `activation` (the tank-wide $E_a$) and gains `enthalpy` $H$, `entropy` $S$ and `fusion_prefactor`
   $A$; the defaults $H = 1$, $S = 0$, $A = 1$ are 1.0's contact and fusion.
-- A cell's chemistry is `CellChemistry(bind, fuse, barriers)`: each fuse side has an (initial, post-reaction) barrier
+- A cell's chemistry is `CellChemistry(bind, fuse, barriers)`: each fuse side has an (initial, post-fusion) barrier
   pair; `Cell(id, chemistry)` replaces `Cell(id, bind_chemistry=…, fuse_chemistry=…)`. `Species(name, chemistry, supply)` carries a `CellChemistry`.
 - `Fusion(lowest_barrier)` replaces `Fusion()`: the lowest barrier any pair in the run can ever have (section 5).
 - Every barrier equal to `lowest_barrier`, with $H = 1$, $S = 0$, reproduces 1.0 bit for bit (the golden fingerprint).
@@ -190,16 +190,16 @@ between the two are dropped, the smaller's links are handed to the larger, its c
 frame (section 4), re-owned and bonded. Cell positions and the occupancy map are untouched.
 
 **Fusion barriers.** Reactivity belongs to a site, and reacting changes a unit's chemistry, so each fuse side of a cell
-has a barrier $E$ before its cell first reacts and one after (the first-shell substitution effect; Gordon & Scantlebury
+has a barrier $E$ before its cell first fuses and one after (the first-shell substitution effect; Gordon & Scantlebury
 1964). A touching pair fuses across the lower of its two facing sites', $\min(E_1, E_2)$: one reactive partner is
-enough (a modelling choice). A cell's barriers are species data, an (initial, post-reaction) pair per fuse side in
+enough (a modelling choice). A cell's barriers are species data, an (initial, post-fusion) pair per fuse side in
 `CellChemistry.barriers`; the cell starts at the initial values (`Cell.fusion_barriers`, its only changing state). After
-a fusion both partners `react()`: every fuse side takes its post-reaction barrier.
+a fusion both partners `apply_substitution_effect()`: every fuse side takes its post-fusion barrier.
 - **Equal pairs** are Flory's equal reactivity and 1.0's uniform $E_a$: the default.
 - **$(\infty, E_a)$** is a dormant site that a fusion on its cell activates. Inert tiles plus an initiator whose site
   starts active then grow chains only from the initiator: one chemistry the rule allows, not a rule of its own.
-- **Scope:** a site distinguishes only "its cell has never reacted" from "has reacted". The textbook general form lets
-  reactivity depend on how many of the unit's sites have reacted; the two agree for cells with two fuse sides.
+- **Scope:** a site distinguishes only "its cell has never fused" from "has fused". The textbook general form lets
+  reactivity depend on how many of the unit's sites have fused; the two agree for cells with two fuse sides.
 
 A pair at an infinite barrier is never listed (`Soup.can_fuse`); after a fusion,
 `Soup.relist_fusions` lists the partners' pairs that can now fuse and drops those that can't, leaving listed pairs in
@@ -211,7 +211,7 @@ else the try is `missed`. A chance of exactly 1 draws nothing, so a run whose ba
 keeps 1.0's stream. Tries are wasted only when barriers in one tank differ by much more than $T$.
 
 **Choosing the ceiling.** `lowest_barrier` must be the lowest barrier that can *ever* occur in the run: the minimum
-over every species' initial and post-reaction values, which are all known before the first event. Barriers only ever
+over every species' initial and post-fusion values, which are all known before the first event. Barriers only ever
 move between those values, so the ceiling never changes; setting it lower than needed is exact but wastes tries. Two
 traps, neither checked until the pair is drawn:
 - **A barrier below the ceiling** raises `ValueError` when that pair is drawn. By then the clock has been drawing
@@ -277,7 +277,7 @@ made + washed + held after every sweep.
 |---|---|
 | `lattice.py` | `Direction`, `Vector`, `STEP`; `opposite`, `across`; `Pose`, `IDENTITY`, `placement` |
 | `chemistry.py` | `Label`, `Sides`; `Chemistry` |
-| `entities/cell.py` | `CellId`; `CellChemistry` (bind, fuse, barriers: fixed); `Cell` (id, chemistry, `fusion_barriers`; `react`); `Side` (cell id, own side, label) |
+| `entities/cell.py` | `CellId`; `CellChemistry` (bind, fuse, barriers: fixed); `Cell` (id, chemistry, `fusion_barriers`; `apply_substitution_effect`); `Side` (cell id, own side, label) |
 | `entities/frame.py` | `Frame[Child, Kind]`: children with poses; `absorb` (template method) and the `absorbed` hook; `ordered_pair` |
 | `entities/molecule.py` | `MoleculeId`, `Bond`; `Molecule(Frame[Cell, Molecule])` |
 | `entities/complex.py` | `Edge`, `Touch`; `Complex(Frame[Molecule, Complex])`: net poses, occupancy, contact edges, link counts; `touch_fusion_barrier`, `edge_touch` |
@@ -361,7 +361,7 @@ from polysoup.rng import Rng
 from polysoup.soup import Soup
 
 chemistry = Chemistry(hold=[(0, 0)], bond=[(0, 0)])       # label 0 sticks to and bonds with label 0
-FUSION_BARRIERS = ((2.0, 2.0),) * 4  # each side's fusion barrier, before and after reacting
+FUSION_BARRIERS = ((2.0, 2.0),) * 4  # each side's fusion barrier, before and after fusing
 soup = Soup()
 for cell_id in range(1, 101):                              # sides listed UP, RIGHT, DOWN, LEFT
     cell = Cell(cell_id, CellChemistry((0, 0, 0, 0), (0, 0, 0, 0), FUSION_BARRIERS))

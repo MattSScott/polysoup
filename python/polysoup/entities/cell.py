@@ -15,7 +15,7 @@ class CellChemistry:
 
     bind: Sides = NO_LABELS
     fuse: Sides = NO_LABELS
-    barriers: Barriers = NO_BARRIERS  # per own side: (initial, post-reaction), None where it cannot fuse
+    barriers: Barriers = NO_BARRIERS  # per own side: (initial, post-fusion), None where it cannot fuse
 
     def __post_init__(self) -> None:
         """A side has barriers exactly when it has a fuse label: a side that can fuse needs them, others have none."""
@@ -54,8 +54,8 @@ class Cell:
             raise ValueError(f"cell {self.id}: side {own_side} has no fuse label, so no fusion barrier")
         return barrier
 
-    def react(self) -> None:
-        """The cell has reacted (fused): its fuse sides take their post-reaction barriers (the substitution law)."""
+    def apply_substitution_effect(self) -> None:
+        """The cell has fused: its fuse sides take their post-fusion barriers (the first-shell substitution effect)."""
         for side, barrier in enumerate(self.chemistry.barriers):
             if barrier is not None:
                 self.fusion_barriers[side] = barrier[1]
