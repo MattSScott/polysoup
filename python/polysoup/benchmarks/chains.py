@@ -124,7 +124,7 @@ def register_contacts(pair: ChainPair) -> dict[str, int]:
 
 def exact_shares(pair: ChainPair, temperature: float) -> dict[str, float]:
     """Each register's exact share of the bound time: (1 + f)^h - 1 for h contacts, normalised."""
-    f = math.exp(1 / temperature) - 1
+    f = math.exp(1 / temperature) - 1  # the default contact, G = 1 (H 1, S 0)
     weights = {offset: (1 + f) ** held - 1 for offset, held in register_contacts(pair).items()}
     total = math.fsum(weights.values())
     return {offset: weight / total for offset, weight in weights.items()}

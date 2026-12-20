@@ -155,6 +155,14 @@ def test_mobility_is_one_for_a_monomer_and_falls_with_size():
         Conditions(temperature=1.0, volume=40, alpha=-1.0)
 
 
+@pytest.mark.parametrize(
+    "settings", [{"temperature": 0.0}, {"enthalpy": -1.0}, {"entropy": -2.0}, {"weld_prefactor": 0.0}]
+)
+def test_conditions_refuse_unphysical_settings(settings: dict[str, float]):
+    with pytest.raises(ValueError):
+        Conditions(**({"temperature": 1.0, "volume": 40, "alpha": 0.0} | settings))  # type: ignore[arg-type]
+
+
 def test_contact_free_energy_below_and_above_its_zero_point() -> None:
     """Two-state contacts: G = H - T S below T_0 = H/S; at and above T_0 a contact never holds (G 0, on 0, off 1)."""
     below = Conditions(temperature=0.25, volume=40, alpha=1.0, enthalpy=11.0, entropy=40.0)

@@ -108,7 +108,7 @@ def mayer_weight(shape: Shape, temperature: float, edges: frozenset[ShapeEdge]) 
     """The sum over the subsets of these edges that hold the shape together of f^(edges in the subset)."""
     if len(shape) == 1:
         return 1.0
-    f = math.exp(1 / temperature) - 1
+    f = math.exp(1 / temperature) - 1  # the default contact, G = 1 (H 1, S 0); at other G pass T / G
     ordered = sorted(edges)
     total = 0.0
     for size in range(len(shape) - 1, len(ordered) + 1):

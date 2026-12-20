@@ -65,8 +65,9 @@ Rates are thinned: each kind counts candidates at their rate times their chance.
 candidates whose event changes the soup; binding also counts pairs of sides on one complex, drawn as null events
 (exact under thinning). Conditions: temperature $T$, volume $V$, mobility exponent $\alpha$, and a contact's enthalpy $H$
 and entropy $S$; a contact's free energy is $G = \max(H - TS, 0)$, so it never holds at or above $T_0 = H/S$, and
-$f = e^{G/T} - 1$ is the Mayer weight of one contact. With $H = 1$, $S = 0$ (the default), $G = 1$. The dynamics read
-$H$, $S$ and $T$ only through $G/T$ (tested: a contact with entropy replays the plain contact at the same $G/T$).
+$f = e^{G/T} - 1$ is the Mayer weight of one contact. With $H = 1$, $S = 0$ (the default), $G = 1$. The contact
+dynamics read $H$, $S$ and $T$ only through $G/T$ (tested: a contact with entropy replays the plain contact at the same
+$G/T$); welds read $T$ directly, $A e^{-E/T}$.
 
 **Mobility.** A complex of $n$ cells moves $D = n^{-\alpha/2}$ times a sweep: 1 for a monomer, less for bigger ones. A pair
 of sides meets at $(D_A + D_B)/V$: two monomers' rate, `side_meeting` $= 2/V$, times the pair's `mean_mobility`
@@ -94,7 +95,7 @@ often as a place with one, landing with the drawn edge on and the others off. Th
 use: fusion has one candidate per bondable pair, and a place is left only when the last of its edges switches off.
 Detailed balance holds place by place: each non-empty set $S$ of a place's switched-on edges weighs $\frac{2}{V} f^{\lvert S \rvert}$, so the place weighs
 
-$$\frac{2}{V}\left[(1 + f)^n - 1\right] = \frac{2}{V}\left(e^{n/T} - 1\right),$$
+$$\frac{2}{V}\left[(1 + f)^n - 1\right] = \frac{2}{V}\left(e^{nG/T} - 1\right),$$
 
 whatever the mobility.
 
@@ -171,7 +172,7 @@ each incoming cell's four sides against whatever now sits across them. A pair wh
 edge, switched off; a neutral pair merely touches. The binding event then switches the met edge on: its rate already
 included the on-chance $1 - e^{-G/T}$.
 
-**Switching.** The switches are Fortuin-Kasteleyn bookkeeping of a seam's weight $e^{s/T}$; single-edge updates are
+**Switching.** The switches are Fortuin-Kasteleyn bookkeeping of a seam's weight $e^{sG/T}$; single-edge updates are
 Sweeny's algorithm. Switching moves one edge between the two sets and changes one link count: O(1). A complex splits
 only when a count reaches 0; then a search from both ends of the edge (a bidirectional search over the molecules'
 `linked` adjacency, always growing the side with fewer cells reached; cf. Elçi & Weigel's interleaved search) either

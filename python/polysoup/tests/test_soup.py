@@ -1,7 +1,7 @@
 """Tests for the soup: complexes entering and leaving, and the catalogue of exposed sides."""
 
 import math
-from itertools import pairwise
+from itertools import pairwise, product
 
 import pytest
 
@@ -9,7 +9,7 @@ from polysoup.chemistry import Chemistry
 from polysoup.entities.cell import Cell, CellChemistry, Side
 from polysoup.entities.complex import Complex
 from polysoup.entities.molecule import Molecule
-from polysoup.lattice import STEP, Pose
+from polysoup.lattice import STEP, Pose, Vector, opposite
 from polysoup.soup import Soup
 from polysoup.tests.invariants import check_connected, check_soup
 
@@ -220,3 +220,23 @@ def test_edge_touch_reads_the_direction_from_the_cells():
     touch = body.edge_touch((70, 71))
     assert body.cell_position(71) - body.cell_position(70) == STEP[touch.direction]
     assert body.touch_weld_barrier(touch) == 0.5  # min(0.5, infinity)
+
+
+def test_rotated_cells_weld_across_the_sides_that_face_each_other():
+    """Each side its own barrier (10 + side, 20 + side after reacting): every turn of both cells, every direction."""
+    chemistry = CellChemistry((1, 2, 3, 4), (1, 2, 3, 4), ((10.0, 20.0), (11.0, 21.0), (12.0, 22.0), (13.0, 23.0)))
+    for first_turns, second_turns, direction in product(range(4), range(4), range(4)):
+        body = Complex(Molecule(Cell(1, chemistry)), CHAIN, Pose(first_turns, Vector(3, 3)))
+        body.absorb(
+            Complex(Molecule(Cell(2, chemistry)), CHAIN, Pose(second_turns, Vector(3, 3) + STEP[direction])), Pose()
+        )
+        touch = body.edge_touch((1, 2))
+        first_side = next(side for side in range(4) if body.cell_pose[1].to_parent_direction(side) == direction)
+        second_side = next(
+            side for side in range(4) if body.cell_pose[2].to_parent_direction(side) == opposite(direction)
+        )
+        assert touch.direction == direction
+        assert body.touch_weld_barrier(touch) == 10.0 + min(first_side, second_side)
+        body.cell(1).react()
+        body.cell(2).react()
+        assert body.touch_weld_barrier(touch) == 20.0 + min(first_side, second_side)

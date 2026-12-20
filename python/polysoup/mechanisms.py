@@ -26,6 +26,12 @@ class Conditions:
     def __post_init__(self) -> None:
         if self.alpha < 0:
             raise ValueError(f"alpha {self.alpha}: a complex would move more often than a monomer")
+        if self.temperature <= 0:
+            raise ValueError(f"temperature {self.temperature}: must be positive")
+        if self.enthalpy < 0 or self.entropy < 0:
+            raise ValueError(f"H {self.enthalpy}, S {self.entropy}: both are magnitudes, never negative")
+        if self.weld_prefactor <= 0:
+            raise ValueError(f"weld prefactor {self.weld_prefactor}: must be positive")
 
     @property
     def contact_free_energy(self) -> float:
