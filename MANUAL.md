@@ -189,13 +189,19 @@ ring closes: one new bond. Otherwise the larger molecule keeps its frame and abs
 between the two are dropped, the smaller's links are handed to the larger, its cells are re-posed into the larger's
 frame (section 4), re-owned and bonded. Cell positions and the occupancy map are untouched.
 
-**Weld barriers.** Each fuse side of a cell has a barrier $E$; a touching pair welds across the lower of its two
-facing sites', $\min(E_1, E_2)$: one reactive partner is enough, as in radical chain growth. A cell's barriers are
-species data, an (initial, post-reaction) pair per fuse side in `CellChemistry.barriers`; the cell starts at the initial
-values (`Cell.weld_barriers`, its only changing state). After a weld both partners `react()`: every fuse side takes its
-post-reaction barrier (the first-shell substitution law). Equal pairs are 1.0's uniform $E_a$ (Flory's equal
-reactivity); $(\infty, E_a)$ is a dormant site that a weld on its cell activates, so chains grow only from an initiator
-whose site starts active. A pair at an infinite barrier is never listed (`Soup.can_fuse`); after a weld,
+**Weld barriers.** Reactivity belongs to a site, and reacting changes a unit's chemistry, so each fuse side of a cell
+has a barrier $E$ before its cell first reacts and one after (the first-shell substitution effect; Gordon & Scantlebury
+1964). A touching pair welds across the lower of its two facing sites', $\min(E_1, E_2)$: one reactive partner is
+enough (a modelling choice). A cell's barriers are species data, an (initial, post-reaction) pair per fuse side in
+`CellChemistry.barriers`; the cell starts at the initial values (`Cell.weld_barriers`, its only changing state). After
+a weld both partners `react()`: every fuse side takes its post-reaction barrier.
+- **Equal pairs** are Flory's equal reactivity and 1.0's uniform $E_a$: the default.
+- **$(\infty, E_a)$** is a dormant site that a weld on its cell activates. Inert tiles plus an initiator whose site
+  starts active then grow chains only from the initiator: one chemistry the rule allows, not a rule of its own.
+- **Scope:** a site distinguishes only "its cell has never reacted" from "has reacted". The textbook general form lets
+  reactivity depend on how many of the unit's sites have reacted; the two agree for cells with two fuse sides.
+
+A pair at an infinite barrier is never listed (`Soup.can_fuse`); after a weld,
 `Soup.relist_welds` lists the partners' pairs that can now weld and drops those that can't, leaving listed pairs in
 place.
 
