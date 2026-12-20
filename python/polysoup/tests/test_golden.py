@@ -33,7 +33,9 @@ FINGERPRINT = (
 
 def test_the_golden_run_reproduces_its_fingerprint():
     soup, chemistry = random_soup(7, monomers=40)
-    clock = Clock([Binding(chemistry), SwitchOn(), SwitchOff(), Fusion()], Conditions(0.6, 40, 0.5, alpha=1.0))
+    clock = Clock(
+        [Binding(chemistry), SwitchOn(), SwitchOff(), Fusion(lowest_barrier=0.5)], Conditions(0.6, 40, alpha=1.0)
+    )
     rng = Rng(2027)
     tally: Counter[str] = Counter()
     for _ in range(3000):

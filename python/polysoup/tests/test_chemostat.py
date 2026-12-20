@@ -5,13 +5,16 @@ from statistics import mean, pvariance
 from polysoup.chemistry import Chemistry
 from polysoup.chemostat import Chemostat, Species, free_groups
 from polysoup.clock import Clock
+from polysoup.entities.cell import CellChemistry
 from polysoup.mechanisms import Binding, Conditions, Fusion, SwitchOff, SwitchOn
 from polysoup.rng import Rng
 from polysoup.soup import Soup
 from polysoup.tests.invariants import check_soup
 
-INERT = Species("inert", (None, None, None, None), (None, None, None, None), supply=20)
-STICKY = Species("sticky", (0, 0, 0, None), (0, None, 0, None), supply=30)
+INERT = Species("inert", CellChemistry(), supply=20)
+STICKY = Species(
+    "sticky", CellChemistry((0, 0, 0, None), (0, None, 0, None), ((0.5, 0.5), None, (0.5, 0.5), None)), supply=30
+)
 
 
 def test_poisson_draws_have_the_right_mean():
@@ -37,7 +40,7 @@ def test_the_ledger_balances_in_a_reacting_tank():
     soup = Soup()
     chemostat = Chemostat(0.02, [STICKY], chemistry, first_cell_id=1)
     clock = Clock(
-        [Binding(chemistry), SwitchOn(), SwitchOff(), Fusion()], Conditions(0.5, 400, activation=0.5, alpha=0.0)
+        [Binding(chemistry), SwitchOn(), SwitchOff(), Fusion(lowest_barrier=0.5)], Conditions(0.5, 400, alpha=0.0)
     )
     rng = Rng(21)
     bonds_made = 0

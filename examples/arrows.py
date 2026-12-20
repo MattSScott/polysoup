@@ -5,7 +5,7 @@ crystal of pinwheels. The largest assembly is drawn with an arrow per cell, show
 
 from polysoup.chemistry import Chemistry
 from polysoup.clock import Clock
-from polysoup.entities.cell import Cell
+from polysoup.entities.cell import Cell, CellChemistry
 from polysoup.entities.complex import Complex
 from polysoup.entities.molecule import Molecule
 from polysoup.mechanisms import Binding, Conditions, Fusion, SwitchOff, SwitchOn
@@ -15,13 +15,14 @@ from polysoup.soup import Soup
 ARROW = "↑→↓←"  # a cell's facing: UP 0, RIGHT 1, DOWN 2, LEFT 3
 
 chemistry = Chemistry(hold=[(1, -1), (2, -2)], bond=[(0, 0)])  # 1 sticks to -1, 2 to -2
+FUSION_BARRIERS = ((3.0, 3.0),) * 4  # each side's fusion barrier, before and after fusing
 soup = Soup()
 for cell_id in range(1, 201):
-    cell = Cell(cell_id, bind_chemistry=(1, 2, -2, -1), fuse_chemistry=(0, 0, 0, 0))
+    cell = Cell(cell_id, CellChemistry((1, 2, -2, -1), (0, 0, 0, 0), FUSION_BARRIERS))
     soup.enter(Complex(Molecule(cell), chemistry))
 
-conditions = Conditions(temperature=0.4, volume=4000, activation=3.0, alpha=1.0)
-clock = Clock([Binding(chemistry), SwitchOn(), SwitchOff(), Fusion()], conditions)
+conditions = Conditions(temperature=0.4, volume=4000, alpha=1.0)
+clock = Clock([Binding(chemistry), SwitchOn(), SwitchOff(), Fusion(lowest_barrier=3.0)], conditions)
 clock.run(soup, Rng(7), duration=400.0)
 
 body = max(soup.complexes.values(), key=len)

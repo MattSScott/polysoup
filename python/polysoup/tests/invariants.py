@@ -1,10 +1,11 @@
 """Invariants of the engine's kept structures, shared by every test: each index must equal a rebuild from scratch."""
 
+import math
 from collections import deque
 
 from polysoup.chemistry import Label
 from polysoup.entities.cell import Side
-from polysoup.entities.complex import Complex, Edge
+from polysoup.entities.complex import Complex, Edge, Touch
 from polysoup.entities.frame import ordered_pair
 from polysoup.indexed_set import IndexedSet
 from polysoup.lattice import DIRECTIONS, STEP, across, opposite
@@ -114,7 +115,9 @@ def check_soup(soup: Soup) -> None:
                 molecule_id = body.cell_molecule[cell_id]
                 same_molecule = body.cell_molecule[neighbour_id] == molecule_id
                 bonded = same_molecule and (cell_id, neighbour_id) in body.child(molecule_id).bonds
-                if body.chemistry.bonds(cell_label, neighbour_label) and not bonded:
+                if not body.chemistry.bonds(cell_label, neighbour_label) or bonded:
+                    continue
+                if body.touch_fusion_barrier(Touch(cell_id, direction, neighbour_id)) < math.inf:  # dormant: unlisted
                     rebuilt_bondable.add((cell_id, neighbour_id))
     assert set(soup.on_edges.items) == rebuilt_on, "on-edges"
     assert set(soup.off_edges.items) == rebuilt_off, "off-edges"

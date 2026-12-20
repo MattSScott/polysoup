@@ -1,12 +1,15 @@
 """Tests for the soup: complexes entering and leaving, and the catalogue of exposed sides."""
 
+import math
+from itertools import pairwise, product
+
 import pytest
 
 from polysoup.chemistry import Chemistry
-from polysoup.entities.cell import Cell, Side
+from polysoup.entities.cell import Cell, CellChemistry, Side
 from polysoup.entities.complex import Complex
 from polysoup.entities.molecule import Molecule
-from polysoup.lattice import Pose
+from polysoup.lattice import STEP, Pose, Vector, opposite
 from polysoup.soup import Soup
 from polysoup.tests.invariants import check_connected, check_soup
 
@@ -88,7 +91,7 @@ def test_two_sides_of_one_complex_are_a_null_meeting(complex_b: Complex):
 def test_a_landing_facing_a_refusing_side_is_refused(complex_b: Complex, chemistry: Chemistry):
     soup = Soup()
     b_id = soup.enter(complex_b)
-    monomer = Complex(Molecule(Cell(50, bind_chemistry=(1, None, None, -1))), chemistry)  # UP 1, LEFT -1
+    monomer = Complex(Molecule(Cell(50, CellChemistry(bind=(1, None, None, -1)))), chemistry)  # UP 1, LEFT -1
     monomer_id = soup.enter(monomer)
     # its LEFT -1 holds B4's RIGHT 1, but landing there puts its UP 1 against B2's DOWN 1: a refuses a
     assert soup.bind(Side(104, 1, 1), Side(50, 3, -1)) == "clash"
@@ -133,10 +136,14 @@ def test_letting_go_of_the_last_hold_parts_and_exposes_the_break(complex_b: Comp
 def test_binding_lists_a_bondable_pair_and_fusion_bonds_it(chemistry: Chemistry):
     soup = Soup()
     left = Complex(
-        Molecule(Cell(60, bind_chemistry=(None, 1, None, None), fuse_chemistry=(None, 1, None, None))), chemistry
+        Molecule(Cell(60, CellChemistry((None, 1, None, None), (None, 1, None, None), (None, (1.0, 1.0), None, None)))),
+        chemistry,
     )
     right = Complex(
-        Molecule(Cell(61, bind_chemistry=(None, None, None, -1), fuse_chemistry=(None, None, None, -1))), chemistry
+        Molecule(
+            Cell(61, CellChemistry((None, None, None, -1), (None, None, None, -1), (None, None, None, (1.0, 1.0))))
+        ),
+        chemistry,
     )
     soup.enter(left)
     soup.enter(right)
@@ -150,3 +157,87 @@ def test_binding_lists_a_bondable_pair_and_fusion_bonds_it(chemistry: Chemistry)
     assert {label: set(listed.items) for label, listed in soup.exposed_by_label.items()} == catalogue_before
     assert soup.cell_complex == cell_map_before  # nothing moved
     check_soup(soup)
+
+
+# Per-site fusion barriers (card per_site_fusion_barriers.md): tiles whose sides are dormant (infinite barrier)
+# until the tile fuses, one chemistry the engine allows; chain growth from the START follows.
+CHAIN = Chemistry(hold=[(1, -1)], bond=[(1, -1)])
+TILE_SIDES = (None, 1, None, -1)  # RIGHT 1, LEFT -1: sticks and bonds rightward
+
+
+def start_cell(cell_id: int) -> Cell:
+    """The initiator: one active site on its right."""
+    return Cell(cell_id, CellChemistry((None, 1, None, None), (None, 1, None, None), (None, (0.5, 0.5), None, None)))
+
+
+def tile_cell(cell_id: int) -> Cell:
+    """A tile: both sites dormant, active once it has fused."""
+    barriers = (None, (math.inf, 0.5), None, (math.inf, 0.5))
+    return Cell(cell_id, CellChemistry(TILE_SIDES, TILE_SIDES, barriers))
+
+
+def stop_cell(cell_id: int) -> Cell:
+    """The cap: its left site dormant for good, so only an active chain end fuses to it."""
+    sides = (None, None, None, -1)
+    return Cell(cell_id, CellChemistry(sides, sides, (None, None, None, (math.inf, math.inf))))
+
+
+def chain_soup(*cells: Cell) -> Soup:
+    """Each cell its own complex, then each stuck to the next, left to right."""
+    soup = Soup()
+    for cell in cells:
+        soup.enter(Complex(Molecule(cell), CHAIN))
+    for left, right in pairwise(cells):
+        assert soup.bind(Side(left.id, 1, 1), Side(right.id, 3, -1)) == "bound"
+    return soup
+
+
+def test_two_dormant_tiles_touch_but_never_list_a_fusion():
+    soup = chain_soup(tile_cell(71), tile_cell(72))
+    assert soup.on_edges.items == [(71, 72)] and not soup.bondable.items  # a contact, not a fusion
+    check_soup(soup)
+
+
+def test_a_fusion_moves_the_active_site_one_cell():
+    soup = chain_soup(start_cell(70), tile_cell(71), tile_cell(72))
+    assert soup.bondable.items == [(70, 71)]  # only the START's site is active
+    assert soup.fuse(70, 71) == "fused"
+    assert soup.bondable.items == [(71, 72)]  # tile 71 fused: its right site is the chain end now
+    check_soup(soup)
+
+
+def test_the_stop_fuses_only_to_an_active_chain_end():
+    soup = chain_soup(tile_cell(71), stop_cell(79))
+    assert not soup.bondable.items  # a lone tile beside the STOP: both sites dormant
+    soup = chain_soup(start_cell(70), tile_cell(71), stop_cell(79))
+    soup.fuse(70, 71)
+    assert soup.bondable.items == [(71, 79)]  # the chain end is active: termination
+    check_soup(soup)
+
+
+def test_edge_touch_reads_the_direction_from_the_cells():
+    soup = chain_soup(start_cell(70), tile_cell(71))
+    (body,) = soup.complexes.values()
+    touch = body.edge_touch((70, 71))
+    assert body.cell_position(71) - body.cell_position(70) == STEP[touch.direction]
+    assert body.touch_fusion_barrier(touch) == 0.5  # min(0.5, infinity)
+
+
+def test_rotated_cells_fuse_across_the_sides_that_face_each_other():
+    """Each side its own barrier (10 + side, 20 + side after fusing): every turn of both cells, every direction."""
+    chemistry = CellChemistry((1, 2, 3, 4), (1, 2, 3, 4), ((10.0, 20.0), (11.0, 21.0), (12.0, 22.0), (13.0, 23.0)))
+    for first_turns, second_turns, direction in product(range(4), range(4), range(4)):
+        body = Complex(Molecule(Cell(1, chemistry)), CHAIN, Pose(first_turns, Vector(3, 3)))
+        body.absorb(
+            Complex(Molecule(Cell(2, chemistry)), CHAIN, Pose(second_turns, Vector(3, 3) + STEP[direction])), Pose()
+        )
+        touch = body.edge_touch((1, 2))
+        first_side = next(side for side in range(4) if body.cell_pose[1].to_parent_direction(side) == direction)
+        second_side = next(
+            side for side in range(4) if body.cell_pose[2].to_parent_direction(side) == opposite(direction)
+        )
+        assert touch.direction == direction
+        assert body.touch_fusion_barrier(touch) == 10.0 + min(first_side, second_side)
+        body.cell(1).apply_substitution_effect()
+        body.cell(2).apply_substitution_effect()
+        assert body.touch_fusion_barrier(touch) == 20.0 + min(first_side, second_side)

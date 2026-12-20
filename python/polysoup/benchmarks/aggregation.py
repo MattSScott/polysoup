@@ -41,7 +41,7 @@ def aggregate(job: tuple[int, int]) -> str:
     os.nice(19)  # lowest priority: the machine is shared
     soup = filled_soup(TANK)
     clock = Clock(
-        [Binding(TANK.chemistry()), SwitchOn(), SwitchOff()], Conditions(TANK.temperature, TANK.volume, 0.0, alpha=0.0)
+        [Binding(TANK.chemistry()), SwitchOn(), SwitchOff()], Conditions(TANK.temperature, TANK.volume, alpha=0.0)
     )
     rng = Rng(seed)
     started = time.time()
@@ -62,7 +62,7 @@ def compare(paths: list[str]) -> None:
     """N / N0 against the tree prediction at the reported taus, the sides against the tree value, and the kernel."""
     runs = [run for path in paths for run in read_runs(path)]
     meeting = 2 / TANK.volume
-    on_chance = Conditions(TANK.temperature, TANK.volume, 0.0, alpha=0.0).on_chance
+    on_chance = Conditions(TANK.temperature, TANK.volume, alpha=0.0).on_chance
     print(f"=== aggregation: {len(runs)} seeds x {runs[0]['sweeps']} sweeps, commit {runs[0]['commit'][:8]}")
     for tau in REPORTED_TAUS:
         sweep = round(tau / (4 * meeting * TANK.cells))

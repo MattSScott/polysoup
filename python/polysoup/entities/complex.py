@@ -2,15 +2,30 @@
 
 from collections import defaultdict, deque
 from collections.abc import Collection
+from dataclasses import dataclass
 
 from polysoup.chemistry import Chemistry, Label
 from polysoup.entities.cell import Cell, CellId, Side
 from polysoup.entities.frame import Frame, ordered_pair
 from polysoup.entities.molecule import Molecule, MoleculeId
-from polysoup.lattice import DIRECTIONS, IDENTITY, Direction, Pose, Vector, across, opposite
+from polysoup.lattice import DIRECTIONS, IDENTITY, STEP, Direction, Pose, Vector, across, opposite
 
 type Edge = tuple[CellId, CellId]  # a contact edge: ordered_pair of its two cell ids
 type MoleculePair = tuple[MoleculeId, MoleculeId]  # ordered_pair of two molecule ids
+
+
+@dataclass(frozen=True, slots=True)
+class Touch:
+    """Two touching cells of one complex: a cell, the way it faces its neighbour, and the neighbour."""
+
+    cell_id: CellId
+    direction: Direction
+    neighbour_id: CellId
+
+    @property
+    def edge(self) -> Edge:
+        """The pair as an edge name, the lower id first."""
+        return ordered_pair(self.cell_id, self.neighbour_id)
 
 
 class Complex(Frame[Molecule, "Complex"]):
@@ -63,10 +78,24 @@ class Complex(Frame[Molecule, "Complex"]):
         """The fuse label on a cell's side facing a direction."""
         return self.cell(cell_id).fuse_label(direction, self.cell_pose[cell_id])
 
+    def touch_fusion_barrier(self, touch: Touch) -> float:
+        """The barrier a fusion across this touch crosses: the lower of its two facing sites (card per-site fusion
+        barriers)."""
+        cell_barrier = self.cell(touch.cell_id).fusion_barrier(touch.direction, self.cell_pose[touch.cell_id])
+        neighbour_pose = self.cell_pose[touch.neighbour_id]
+        neighbour_barrier = self.cell(touch.neighbour_id).fusion_barrier(opposite(touch.direction), neighbour_pose)
+        return min(cell_barrier, neighbour_barrier)
+
+    def edge_touch(self, edge: Edge) -> Touch:
+        """An edge as a touch: its first cell, the way that cell faces the second, and the second."""
+        first_cell, second_cell = edge
+        direction = STEP.index(self.cell_position(second_cell) - self.cell_position(first_cell))
+        return Touch(first_cell, direction, second_cell)
+
     def cell_side(self, cell_id: CellId, direction: Direction) -> Side:
         """A cell's side facing a direction, named by what is fixed to the cell: (cell id, own side, bind label)."""
         own_side = self.cell_pose[cell_id].to_local_direction(direction)
-        return Side(cell_id, own_side, self.cell(cell_id).bind_chemistry[own_side])
+        return Side(cell_id, own_side, self.cell(cell_id).chemistry.bind[own_side])
 
     def side_pose(self, side: Side) -> Pose:
         """A side as a pose in this complex: its cell's position, turned to the way the side faces."""

@@ -5,7 +5,10 @@ from collections.abc import Iterable
 type Label = int | None  # None: an inert side; 0: sticky (its own complement); x and -x: a complementary pair
 type Sides = tuple[Label, Label, Label, Label]  # one label per side, listed UP, RIGHT, DOWN, LEFT
 type LabelPair = tuple[Label, Label]
+type SideBarriers = tuple[float, float]  # a side's fusion barrier before and after its cell first fuses
+type Barriers = tuple[SideBarriers | None, SideBarriers | None, SideBarriers | None, SideBarriers | None]
 
+NO_BARRIERS: Barriers = (None, None, None, None)
 NO_LABELS: Sides = (None, None, None, None)
 
 

@@ -21,7 +21,7 @@ from typing import Any
 from polysoup.benchmarks.exact import free_shape, shape_name
 from polysoup.chemistry import Chemistry, LabelPair, Sides
 from polysoup.clock import Clock
-from polysoup.entities.cell import Cell
+from polysoup.entities.cell import Cell, CellChemistry
 from polysoup.entities.complex import Complex
 from polysoup.entities.molecule import Molecule
 from polysoup.mechanisms import Binding, Conditions, SwitchOff, SwitchOn
@@ -77,7 +77,7 @@ def filled_soup(tank: Tank) -> Soup:
     soup = Soup()
     chemistry = tank.chemistry()
     for cell_id in range(1, tank.cells + 1):
-        soup.enter(Complex(Molecule(Cell(cell_id, bind_chemistry=tank.sides)), chemistry))
+        soup.enter(Complex(Molecule(Cell(cell_id, CellChemistry(bind=tank.sides))), chemistry))
     return soup
 
 
@@ -112,7 +112,7 @@ def run_tank(job: tuple[str, float, int, int]) -> str:
     os.nice(19)  # lowest priority: the machine is shared
     tank = TANKS[name]
     soup = filled_soup(tank)
-    conditions = Conditions(tank.temperature, tank.volume, 0.0, alpha)
+    conditions = Conditions(tank.temperature, tank.volume, alpha)
     clock = Clock([Binding(tank.chemistry()), SwitchOn(), SwitchOff()], conditions)
     rng = Rng(seed)
     started = time.time()
