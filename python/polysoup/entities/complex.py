@@ -66,7 +66,7 @@ class Complex(Frame[Molecule, "Complex"]):
     def cell_side(self, cell_id: CellId, direction: Direction) -> Side:
         """A cell's side facing a direction, named by what is fixed to the cell: (cell id, own side, bind label)."""
         own_side = self.cell_pose[cell_id].to_local_direction(direction)
-        return Side(cell_id, own_side, self.cell(cell_id).bind_chemistry[own_side])
+        return Side(cell_id, own_side, self.cell(cell_id).chemistry.bind[own_side])
 
     def side_pose(self, side: Side) -> Pose:
         """A side as a pose in this complex: its cell's position, turned to the way the side faces."""

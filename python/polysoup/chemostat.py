@@ -10,7 +10,7 @@ a washed complex carries its unspent groups away. So groups fed = 2 x bonds made
 from dataclasses import dataclass
 
 from polysoup.chemistry import Chemistry, Sides
-from polysoup.entities.cell import Cell, CellId
+from polysoup.entities.cell import Cell, CellChemistry, CellId
 from polysoup.entities.complex import Complex
 from polysoup.entities.molecule import Molecule
 from polysoup.rng import Rng
@@ -19,19 +19,21 @@ from polysoup.soup import Soup
 
 @dataclass(frozen=True, slots=True)
 class Species:
-    """A kind of monomer the feed supplies: its printed sides, and how many the tank holds at steady state (N_in)."""
+    """A kind of monomer the feed supplies: its printed sides, how many the tank holds at steady state (N_in), and the
+    weld barrier each fresh cell starts with on each side (None for a species that cannot weld)."""
 
     name: str
     bind_chemistry: Sides
     fuse_chemistry: Sides
     supply: float
+    weld_barriers: tuple[float, float, float, float] | None = None
 
 
 def free_groups(body: Complex) -> int:
     """The activated groups a complex holds: its cells' fuse sides, less two for every bond."""
     fuse_sides = 0
     for cell_id in body.cell_pose:
-        fuse_sides += sum(label is not None for label in body.cell(cell_id).fuse_chemistry)
+        fuse_sides += sum(label is not None for label in body.cell(cell_id).chemistry.fuse)
     bonds = sum(len(molecule.bonds) for molecule, _ in body.children.values())
     return fuse_sides - 2 * bonds
 
@@ -63,7 +65,9 @@ class Chemostat:
         """Fresh monomers of each species, a Poisson number with mean D x N_in."""
         for species in self.species:
             for _ in range(rng.poisson(self.dilution * species.supply)):
-                cell = Cell(self.next_cell_id, species.bind_chemistry, species.fuse_chemistry)
+                chemistry = CellChemistry(species.bind_chemistry, species.fuse_chemistry)
+                barriers = None if species.weld_barriers is None else list(species.weld_barriers)
+                cell = Cell(self.next_cell_id, chemistry, barriers)
                 self.next_cell_id += 1
                 body = Complex(Molecule(cell), self.chemistry)
                 soup.enter(body)

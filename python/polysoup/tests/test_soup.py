@@ -3,7 +3,7 @@
 import pytest
 
 from polysoup.chemistry import Chemistry
-from polysoup.entities.cell import Cell, Side
+from polysoup.entities.cell import Cell, CellChemistry, Side
 from polysoup.entities.complex import Complex
 from polysoup.entities.molecule import Molecule
 from polysoup.lattice import Pose
@@ -88,7 +88,7 @@ def test_two_sides_of_one_complex_are_a_null_meeting(complex_b: Complex):
 def test_a_landing_facing_a_refusing_side_is_refused(complex_b: Complex, chemistry: Chemistry):
     soup = Soup()
     b_id = soup.enter(complex_b)
-    monomer = Complex(Molecule(Cell(50, bind_chemistry=(1, None, None, -1))), chemistry)  # UP 1, LEFT -1
+    monomer = Complex(Molecule(Cell(50, CellChemistry(bind=(1, None, None, -1)))), chemistry)  # UP 1, LEFT -1
     monomer_id = soup.enter(monomer)
     # its LEFT -1 holds B4's RIGHT 1, but landing there puts its UP 1 against B2's DOWN 1: a refuses a
     assert soup.bind(Side(104, 1, 1), Side(50, 3, -1)) == "clash"
@@ -133,10 +133,10 @@ def test_letting_go_of_the_last_hold_parts_and_exposes_the_break(complex_b: Comp
 def test_binding_lists_a_bondable_pair_and_fusion_bonds_it(chemistry: Chemistry):
     soup = Soup()
     left = Complex(
-        Molecule(Cell(60, bind_chemistry=(None, 1, None, None), fuse_chemistry=(None, 1, None, None))), chemistry
+        Molecule(Cell(60, CellChemistry((None, 1, None, None), (None, 1, None, None)), [1.0] * 4)), chemistry
     )
     right = Complex(
-        Molecule(Cell(61, bind_chemistry=(None, None, None, -1), fuse_chemistry=(None, None, None, -1))), chemistry
+        Molecule(Cell(61, CellChemistry((None, None, None, -1), (None, None, None, -1)), [1.0] * 4)), chemistry
     )
     soup.enter(left)
     soup.enter(right)

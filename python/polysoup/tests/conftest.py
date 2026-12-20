@@ -7,7 +7,7 @@ turned once and shifted by (1, 1) so that P1 sits across B4's RIGHT side. Glues:
 import pytest
 
 from polysoup.chemistry import Chemistry
-from polysoup.entities.cell import Cell
+from polysoup.entities.cell import Cell, CellChemistry
 from polysoup.entities.complex import Complex
 from polysoup.entities.molecule import Molecule
 from polysoup.lattice import LEFT, ORIGIN, RIGHT, Pose, Vector, placement
@@ -22,12 +22,12 @@ def chemistry() -> Chemistry:
 
 @pytest.fixture
 def p1() -> Cell:
-    return Cell(1, bind_chemistry=(None, None, -1, -1), fuse_chemistry=(None, 1, None, None))
+    return Cell(1, CellChemistry((None, None, -1, -1), (None, 1, None, None)), [1.0] * 4)
 
 
 @pytest.fixture
 def p2() -> Cell:
-    return Cell(2, bind_chemistry=(None, None, 2, None), fuse_chemistry=(None, None, None, -1))
+    return Cell(2, CellChemistry((None, None, 2, None), (None, None, None, -1)), [1.0] * 4)
 
 
 @pytest.fixture
@@ -53,10 +53,10 @@ def complex_b(chemistry: Chemistry) -> Complex:
     molecule, pose = molecule_from_cells(
         [
             (Cell(101), Vector(0, 2)),
-            (Cell(102, bind_chemistry=(None, None, 1, None)), Vector(1, 2)),
+            (Cell(102, CellChemistry(bind=(None, None, 1, None))), Vector(1, 2)),
             (Cell(103), Vector(2, 2)),
-            (Cell(104, bind_chemistry=(None, 1, None, None)), Vector(0, 1)),
-            (Cell(105, bind_chemistry=(None, 1, None, None)), Vector(0, 0)),
+            (Cell(104, CellChemistry(bind=(None, 1, None, None))), Vector(0, 1)),
+            (Cell(105, CellChemistry(bind=(None, 1, None, None))), Vector(0, 0)),
         ]
     )
     return Complex(molecule, chemistry, pose)

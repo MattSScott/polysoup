@@ -5,7 +5,7 @@ from collections.abc import Callable
 import pytest
 
 from polysoup.chemistry import Chemistry
-from polysoup.entities.cell import Cell
+from polysoup.entities.cell import Cell, CellChemistry
 from polysoup.entities.complex import Complex
 from polysoup.entities.frame import ordered_pair
 from polysoup.entities.molecule import Molecule
@@ -160,7 +160,7 @@ def test_a_landing_on_a_filled_site_does_not_fit(complex_b: Complex, domino: Mol
 
 
 def test_a_landing_facing_a_refusing_side_does_not_fit(complex_b: Complex, chemistry: Chemistry):
-    monomer = Complex(Molecule(Cell(50, bind_chemistry=(None, None, None, 1))), chemistry, Pose(0, Vector(1, 1)))
+    monomer = Complex(Molecule(Cell(50, CellChemistry(bind=(None, None, None, 1)))), chemistry, Pose(0, Vector(1, 1)))
     assert not complex_b.fits(monomer, Pose())  # its LEFT 1 faces B4's RIGHT 1: the chemistry refuses a with a
 
 
@@ -217,9 +217,10 @@ def test_switch_off_of_the_last_link_frees_the_piece(complex_b: Complex, complex
 def square_of_four(chemistry: Chemistry) -> Complex:
     """Four sticky monomers on a 2 x 2 square, ids 1-4 anticlockwise from (0, 0), every contact switched on."""
     sticky = (0, 0, 0, 0)
-    square = Complex(Molecule(Cell(1, bind_chemistry=sticky)), chemistry)
+    square = Complex(Molecule(Cell(1, CellChemistry(bind=sticky))), chemistry)
     for cell_id, position in ((2, Vector(1, 0)), (3, Vector(1, 1)), (4, Vector(0, 1))):
-        square.absorb(Complex(Molecule(Cell(cell_id, bind_chemistry=sticky)), chemistry, Pose(0, position)), Pose())
+        corner = Cell(cell_id, CellChemistry(bind=sticky))
+        square.absorb(Complex(Molecule(corner), chemistry, Pose(0, position)), Pose())
     for edge in sorted(square.switched_off):
         square.switch_on(edge)
     return square
@@ -256,10 +257,11 @@ def test_release_splits_p_off_b(complex_b: Complex, complex_p: Complex):
 def test_an_enclosed_cell_lifts_out_of_the_block():
     sticky = (0, 0, 0, 0)
     chemistry = Chemistry(hold=[(0, 0)])
-    block = Complex(Molecule(Cell(5, bind_chemistry=sticky)), chemistry)  # cell 5 in the middle of a 3 x 3 block
+    block = Complex(Molecule(Cell(5, CellChemistry(bind=sticky))), chemistry)  # cell 5 in the middle of a 3 x 3 block
     ring = [(1, -1, -1), (2, 0, -1), (3, 1, -1), (4, -1, 0), (6, 1, 0), (7, -1, 1), (8, 0, 1), (9, 1, 1)]
     for cell_id, x, y in ring:
-        block.absorb(Complex(Molecule(Cell(cell_id, bind_chemistry=sticky)), chemistry, Pose(0, Vector(x, y))), Pose())
+        neighbour = Cell(cell_id, CellChemistry(bind=sticky))
+        block.absorb(Complex(Molecule(neighbour), chemistry, Pose(0, Vector(x, y))), Pose())
     check_complex(block)
     for edge in sorted(block.switched_off):
         block.switch_on(edge)
@@ -319,7 +321,7 @@ def test_fuse_closes_a_ring_without_changing_the_molecule_count():
 
 def test_fusion_inside_a_complex_moves_nothing(chemistry: Chemistry):
     big_molecule = Molecule(Cell(10))
-    small_molecule = Molecule(Cell(11, bind_chemistry=(3, None, None, None)))
+    small_molecule = Molecule(Cell(11, CellChemistry(bind=(3, None, None, None))))
     body = Complex(big_molecule, chemistry, Pose(2, Vector(4, 4)))  # cell 10 at (4, 4), turned twice
     body.absorb(Complex(small_molecule, chemistry, Pose(1, Vector(3, 4))), Pose())  # cell 11 at (3, 4), to its LEFT
     check_complex(body)

@@ -26,7 +26,7 @@ from polysoup.benchmarks.compare import interval, verdict
 from polysoup.benchmarks.exact import Meeting, meeting
 from polysoup.chemistry import Chemistry, Label, LabelPair, Sides
 from polysoup.clock import Clock
-from polysoup.entities.cell import Cell
+from polysoup.entities.cell import Cell, CellChemistry
 from polysoup.entities.complex import Complex
 from polysoup.entities.molecule import Molecule
 from polysoup.lattice import UP, Pose, Vector
@@ -66,7 +66,7 @@ def face_sides(label: Label, top: bool) -> Sides:
 
 def chain(first_id: int, labels: tuple[Label, ...], top: bool) -> Molecule:
     """A straight molecule along x, its cells bonded in a row, labelled on one face."""
-    cells = [Cell(first_id + index, bind_chemistry=face_sides(label, top)) for index, label in enumerate(labels)]
+    cells = [Cell(first_id + index, CellChemistry(bind=face_sides(label, top))) for index, label in enumerate(labels)]
     molecule = Molecule(cells[0])
     for index in range(1, len(cells)):
         molecule.absorb(Molecule(cells[index]), Pose(UP, Vector(index, 0)))

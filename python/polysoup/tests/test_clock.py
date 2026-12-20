@@ -7,7 +7,7 @@ import pytest
 
 from polysoup.chemistry import Chemistry, Label, Sides
 from polysoup.clock import Clock
-from polysoup.entities.cell import Cell
+from polysoup.entities.cell import Cell, CellChemistry
 from polysoup.entities.complex import Complex
 from polysoup.entities.molecule import Molecule
 from polysoup.lattice import Pose, Vector
@@ -45,7 +45,7 @@ def random_soup(seed: int, monomers: int) -> tuple[Soup, Chemistry]:
         )
 
     for cell_id in range(1, monomers + 1):
-        cell = Cell(cell_id, bind_chemistry=four(bind_options), fuse_chemistry=four(fuse_options))
+        cell = Cell(cell_id, CellChemistry(four(bind_options), four(fuse_options)), [CONDITIONS.activation] * 4)
         soup.enter(Complex(Molecule(cell), chemistry))
     return soup, chemistry
 
@@ -82,9 +82,9 @@ def fixed_pair(rows: tuple[list[int], list[int]], conditions: Conditions) -> tup
     chemistry = Chemistry(hold=[(0, 0)])
     soup = Soup()
     for cell_ids in rows:
-        molecule = Molecule(Cell(cell_ids[0], bind_chemistry=(0, 0, 0, 0)))
+        molecule = Molecule(Cell(cell_ids[0], CellChemistry(bind=(0, 0, 0, 0))))
         for step, cell_id in enumerate(cell_ids[1:], start=1):
-            molecule.absorb(Molecule(Cell(cell_id, bind_chemistry=(0, 0, 0, 0))), Pose(0, Vector(step, 0)))
+            molecule.absorb(Molecule(Cell(cell_id, CellChemistry(bind=(0, 0, 0, 0)))), Pose(0, Vector(step, 0)))
             molecule.bond(cell_id - 1, cell_id)
         soup.enter(Complex(molecule, chemistry))
     return soup, Clock([Binding(chemistry), SwitchOn(), SwitchOff()], conditions)
