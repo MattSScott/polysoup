@@ -150,6 +150,8 @@ class Soup:
         for edge in body.fuse(first_cell, second_cell):  # a join's seam: those contacts are inside one molecule now
             self.on_edges.discard(edge)
             self.off_edges.discard(edge)
+        body.cell(first_cell).react()
+        body.cell(second_cell).react() # the substitution law: both partners have reacted
         return Outcome.FUSED  # nothing moved, so the catalogue and cell map stay as they are
 
     def expose(self, sides: list[Side]) -> None:
