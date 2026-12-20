@@ -1,7 +1,15 @@
-# polysoup 1.0: user manual
+# polysoup 1.1: user manual
 
 polysoup is a kinetic Monte Carlo engine for flat lattice molecules in a well-mixed tank: molecules meet, stick, let
 go and bond, at rates that satisfy detailed balance. The package is `python/polysoup/`; a first run is in section 10.
+
+**New in 1.1 (breaking).** Contacts carry a free energy $G = H - TS$, and weld barriers belong to cells, not the tank.
+- `Conditions` loses `activation` (the tank-wide $E_a$) and gains `enthalpy` $H$, `entropy` $S$ and `weld_prefactor`
+  $A$; the defaults $H = 1$, $S = 0$, $A = 1$ are 1.0's contact and weld.
+- A cell's chemistry is `CellChemistry(bind, fuse, barriers)`: each fuse side has an (initial, post-reaction) barrier
+  pair; `Cell(id, chemistry)` replaces `Cell(id, bind_chemistry=…, fuse_chemistry=…)`. `Species` carries `barriers`.
+- `Fusion(lowest_barrier)` replaces `Fusion()`: the lowest barrier any pair in the run can have.
+- Every barrier equal to `lowest_barrier`, with $H = 1$, $S = 0$, reproduces 1.0 bit for bit (the golden fingerprint).
 
 ## 1. What is simulated
 
@@ -55,8 +63,10 @@ cell's valence is its number of fuse sides. One `Chemistry` instance per run, pa
 Each event is one soup method, drawn from one of the soup's lists (`IndexedSet`s kept up to date inside the events).
 Rates are thinned: each kind counts candidates at their rate times their chance. Switching and fusion count only
 candidates whose event changes the soup; binding also counts pairs of sides on one complex, drawn as null events
-(exact under thinning). Conditions: temperature $T$, volume $V$, barrier $E_a$ and mobility exponent $\alpha$;
-$f = e^{1/T} - 1$ is the Mayer weight of one contact.
+(exact under thinning). Conditions: temperature $T$, volume $V$, mobility exponent $\alpha$, and a contact's enthalpy $H$
+and entropy $S$; a contact's free energy is $G = \max(H - TS, 0)$, so it never holds at or above $T_0 = H/S$, and
+$f = e^{G/T} - 1$ is the Mayer weight of one contact. With $H = 1$, $S = 0$ (the default), $G = 1$. The dynamics read
+$H$, $S$ and $T$ only through $G/T$ (tested: a contact with entropy replays the plain contact at the same $G/T$).
 
 **Mobility.** A complex of $n$ cells moves $D = n^{-\alpha/2}$ times a sweep: 1 for a monomer, less for bigger ones. A pair
 of sides meets at $(D_A + D_B)/V$: two monomers' rate, `side_meeting` $= 2/V$, times the pair's `mean_mobility`
@@ -65,10 +75,10 @@ not depend on $\alpha$.
 
 | event | soup method | candidates (the list) | rate per candidate | what changes |
 |---|---|---|---|---|
-| binding | `bind(side, side)` | pairs of exposed sides whose bind labels hold (`exposed_by_label`) | $\frac{2}{V}\left(1 - e^{-1/T}\right)$, kept with the mean mobility | the smaller lands on the larger if it fits; the met edge on; seam buried; new contacts and bondable pairs listed |
-| switch on | `switch_on(edge)` | off-edges | $1 - e^{-1/T}$ | one edge on |
-| switch off | `switch_off(edge)`, then `part(body, piece)` | on-edges | $e^{-1/T}$ | one edge off; if nothing else holds the piece, it leaves with the mean mobility of piece and rest: break exposed, crossing contacts unlisted; otherwise the edge switches back on |
-| fusion | `fuse(cell, cell)` | touching unbonded cells whose fuse labels bond (`bondable`) | $e^{-E_a/T}$ | one bond; a join drops the contacts between the two molecules |
+| binding | `bind(side, side)` | pairs of exposed sides whose bind labels hold (`exposed_by_label`) | $\frac{2}{V}\left(1 - e^{-G/T}\right)$, kept with the mean mobility | the smaller lands on the larger if it fits; the met edge on; seam buried; new contacts and bondable pairs listed |
+| switch on | `switch_on(edge)` | off-edges | $1 - e^{-G/T}$ | one edge on |
+| switch off | `switch_off(edge)`, then `part(body, piece)` | on-edges | $e^{-G/T}$ | one edge off; if nothing else holds the piece, it leaves with the mean mobility of piece and rest: break exposed, crossing contacts unlisted; otherwise the edge switches back on |
+| fusion | `fuse(cell, cell)` | touching unbonded cells whose fuse labels bond at a finite barrier (`bondable`) | $A e^{-E_\mathrm{lowest}/T}$, kept with $e^{-(E - E_\mathrm{lowest})/T}$ | one bond; a join drops the contacts between the two molecules; both cells react |
 
 **What $V$ means, and where $2/V$ comes from.** $V$ is the number of places a complex can be in the tank, counting each of
 its four turns as a different place, so a tank of 500 squares has $V = 2000$. Pick one side on each of two complexes:
@@ -89,7 +99,7 @@ $$\frac{2}{V}\left[(1 + f)^n - 1\right] = \frac{2}{V}\left(e^{n/T} - 1\right),$$
 whatever the mobility.
 
 **Binding's rate and draw.** The label pairs are listed in both orders ((a, a) once), so $W = \sum N_a N_b$ over the holding pairs
-counts each unordered pair of sides twice; the rate is $\frac{2}{V}\left(1 - e^{-1/T}\right)\frac{W}{2}$. A draw picks an ordered
+counts each unordered pair of sides twice; the rate is $\frac{2}{V}\left(1 - e^{-G/T}\right)\frac{W}{2}$. A draw picks an ordered
 label pair by its weight, then one side from each list; two sides of one complex (or one side twice) are a meeting in
 which nothing happens. A pair on two complexes is kept with their mean mobility; otherwise it is a miss. Material is
 conserved: fusion turns contacts into a bond, release turns one complex into two.
@@ -159,7 +169,7 @@ is a meeting in which nothing sticks.
 **Binding** (`Complex.absorbed`, after the fit check): carry over the other complex's edges and link counts, then check
 each incoming cell's four sides against whatever now sits across them. A pair whose bind labels hold becomes a contact
 edge, switched off; a neutral pair merely touches. The binding event then switches the met edge on: its rate already
-included the on-chance $1 - e^{-1/T}$.
+included the on-chance $1 - e^{-G/T}$.
 
 **Switching.** The switches are Fortuin-Kasteleyn bookkeeping of a seam's weight $e^{s/T}$; single-edge updates are
 Sweeny's algorithm. Switching moves one edge between the two sets and changes one link count: O(1). A complex splits
@@ -177,6 +187,21 @@ parting: two independent bodies in the well-mixed tank.
 ring closes: one new bond. Otherwise the larger molecule keeps its frame and absorbs the smaller: the contact edges
 between the two are dropped, the smaller's links are handed to the larger, its cells are re-posed into the larger's
 frame (section 4), re-owned and bonded. Cell positions and the occupancy map are untouched.
+
+**Weld barriers.** Each fuse side of a cell has a barrier $E$; a touching pair welds across the lower of its two
+facing sites', $\min(E_1, E_2)$: one reactive partner is enough, as in radical chain growth. A cell's barriers are
+species data, an (initial, post-reaction) pair per fuse side in `CellChemistry.barriers`; the cell starts at the initial
+values (`Cell.weld_barriers`, its only changing state). After a weld both partners `react()`: every fuse side takes its
+post-reaction barrier (the first-shell substitution law). Equal pairs are 1.0's uniform $E_a$ (Flory's equal
+reactivity); $(\infty, E_a)$ is a dormant site that a weld on its cell activates, so chains grow only from an initiator
+whose site starts active. A pair at an infinite barrier is never listed (`Soup.can_fuse`); after a weld,
+`Soup.relist_welds` lists the partners' pairs that can now weld and drops those that can't, leaving listed pairs in
+place.
+
+**Fusion's draw is thinned.** Every listed pair tries at the easiest weld's rate, $A e^{-E_\mathrm{lowest}/T}$, with
+$E_\mathrm{lowest}$ given to `Fusion`; a drawn pair reads its barrier now and is kept with $e^{-(E - E_\mathrm{lowest})/T}$,
+else the try is `missed`. A chance of exactly 1 draws nothing, so a run whose barriers all equal $E_\mathrm{lowest}$
+keeps 1.0's stream. Tries are wasted only when barriers in one tank differ by much more than $T$.
 
 ## 6. Leaving and landing: 2.5D
 
@@ -235,15 +260,15 @@ made + washed + held after every sweep.
 |---|---|
 | `lattice.py` | `Direction`, `Vector`, `STEP`; `opposite`, `across`; `Pose`, `IDENTITY`, `placement` |
 | `chemistry.py` | `Label`, `Sides`; `Chemistry` |
-| `entities/cell.py` | `CellId`; `Cell`; `Side` (cell id, own side, label) |
+| `entities/cell.py` | `CellId`; `CellChemistry` (bind, fuse, barriers: fixed); `Cell` (id, chemistry, `weld_barriers`; `react`); `Side` (cell id, own side, label) |
 | `entities/frame.py` | `Frame[Child, Kind]`: children with poses; `absorb` (template method) and the `absorbed` hook; `ordered_pair` |
 | `entities/molecule.py` | `MoleculeId`, `Bond`; `Molecule(Frame[Cell, Molecule])` |
-| `entities/complex.py` | `Edge`; `Complex(Frame[Molecule, Complex])`: net poses, occupancy, contact edges, link counts |
+| `entities/complex.py` | `Edge`, `Touch`; `Complex(Frame[Molecule, Complex])`: net poses, occupancy, contact edges, link counts; `touch_weld_barrier`, `edge_touch` |
 | `soup.py` | `Soup`: complexes, the catalogue `exposed_by_label` and the draw lists `off_edges`, `on_edges`, `bondable`; the events `bind`, `switch_on`, `switch_off` and `part`, `fuse`; `enter`, `leave`; touches and exposed sides |
-| `mechanisms.py` | `Conditions` (T, V, E_a, alpha; the chances they give, `mobility`, `side_meeting`, `mean_mobility`); `Binding`, `SwitchOn`, `SwitchOff`, `Fusion`, each a `rate` and an `attempt` |
+| `mechanisms.py` | `Conditions` (T, V, alpha, H, S, A; `contact_free_energy`, the chances they give, `weld_chance`, `mobility`, `side_meeting`, `mean_mobility`); `Binding`, `SwitchOn`, `SwitchOff`, `Fusion`, each a `rate` and an `attempt` |
 | `clock.py` | `Clock`: Gillespie's direct method, `rates`, `fire`, `run` |
 | `rng.py` | `Rng`: SplitMix64; `uniform`, `below`, `exponential`, `pick` (the wheel), `poisson` |
-| `chemostat.py` | `Species` (printed sides, supply $N_\mathrm{in}$); `Chemostat`: `flow` = `wash_out` then `feed_in`, and the ledger |
+| `chemostat.py` | `Species` (printed sides, barriers, supply $N_\mathrm{in}$); `Chemostat`: `flow` = `wash_out` then `feed_in`, and the ledger |
 | `indexed_set.py` | `IndexedSet`: add, remove (swap with the last) and pick by position, all O(1) |
 | `benchmarks/` | `exact` (enumeration), `closed_tank`, `compare` (shares, mass action), `chains`, `aggregation`; each docstring gives its command |
 | `tests/` | the pytest suite; invariants `check_complex`, `check_connected`, `check_indexed_set`, `check_soup` (each kept structure equals a rebuild); `test_golden.py`, one fixed run's fingerprint |
@@ -311,7 +336,7 @@ arrow per cell. The first example:
 ```python
 from polysoup.chemistry import Chemistry
 from polysoup.clock import Clock
-from polysoup.entities.cell import Cell
+from polysoup.entities.cell import Cell, CellChemistry
 from polysoup.entities.complex import Complex
 from polysoup.entities.molecule import Molecule
 from polysoup.mechanisms import Binding, Conditions, Fusion, SwitchOff, SwitchOn
@@ -319,13 +344,14 @@ from polysoup.rng import Rng
 from polysoup.soup import Soup
 
 chemistry = Chemistry(hold=[(0, 0)], bond=[(0, 0)])       # label 0 sticks to and bonds with label 0
+WELD_BARRIERS = ((2.0, 2.0),) * 4  # each side's weld barrier, before and after reacting
 soup = Soup()
 for cell_id in range(1, 101):                              # sides listed UP, RIGHT, DOWN, LEFT
-    cell = Cell(cell_id, bind_chemistry=(0, 0, 0, 0), fuse_chemistry=(0, 0, 0, 0))
+    cell = Cell(cell_id, CellChemistry((0, 0, 0, 0), (0, 0, 0, 0), WELD_BARRIERS))
     soup.enter(Complex(Molecule(cell), chemistry))
 
-conditions = Conditions(temperature=0.5, volume=2000, activation=2.0, alpha=1.0)
-clock = Clock([Binding(chemistry), SwitchOn(), SwitchOff(), Fusion()], conditions)
+conditions = Conditions(temperature=0.5, volume=2000, alpha=1.0)
+clock = Clock([Binding(chemistry), SwitchOn(), SwitchOff(), Fusion(lowest_barrier=2.0)], conditions)
 tally = clock.run(soup, Rng(1), duration=50.0)               # events by outcome
 ```
 

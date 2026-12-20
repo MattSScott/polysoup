@@ -1,6 +1,6 @@
 [project]
 name = "polysoup"
-version = "1.0.0"
+version = "1.1.0"
 description = "A deterministic kinetic simulator of flat lattice molecules (polyominoes) with reversible contacts and irreversible bonds"
 readme = "README.md"
 license = "MIT"

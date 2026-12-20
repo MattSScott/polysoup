@@ -1,4 +1,4 @@
-# polysoup 1.0
+# polysoup 1.1
 
 A deterministic kinetic simulator of flat lattice molecules: rigid polyominoes that meet in a well-mixed tank, stick
 along matching sides, let go, and bond into larger molecules.
