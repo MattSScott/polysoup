@@ -7,8 +7,8 @@ go and bond, at rates that satisfy detailed balance. The package is `python/poly
 - `Conditions` loses `activation` (the tank-wide $E_a$) and gains `enthalpy` $H$, `entropy` $S$ and `weld_prefactor`
   $A$; the defaults $H = 1$, $S = 0$, $A = 1$ are 1.0's contact and weld.
 - A cell's chemistry is `CellChemistry(bind, fuse, barriers)`: each fuse side has an (initial, post-reaction) barrier
-  pair; `Cell(id, chemistry)` replaces `Cell(id, bind_chemistry=…, fuse_chemistry=…)`. `Species` carries `barriers`.
-- `Fusion(lowest_barrier)` replaces `Fusion()`: the lowest barrier any pair in the run can have.
+  pair; `Cell(id, chemistry)` replaces `Cell(id, bind_chemistry=…, fuse_chemistry=…)`. `Species(name, chemistry, supply)` carries a `CellChemistry`.
+- `Fusion(lowest_barrier)` replaces `Fusion()`: the lowest barrier any pair in the run can ever have (section 5).
 - Every barrier equal to `lowest_barrier`, with $H = 1$, $S = 0$, reproduces 1.0 bit for bit (the golden fingerprint).
 
 ## 1. What is simulated
@@ -204,6 +204,16 @@ $E_\mathrm{lowest}$ given to `Fusion`; a drawn pair reads its barrier now and is
 else the try is `missed`. A chance of exactly 1 draws nothing, so a run whose barriers all equal $E_\mathrm{lowest}$
 keeps 1.0's stream. Tries are wasted only when barriers in one tank differ by much more than $T$.
 
+**Choosing the ceiling.** `lowest_barrier` must be the lowest barrier that can *ever* occur in the run: the minimum
+over every species' initial and post-reaction values, which are all known before the first event. Barriers only ever
+move between those values, so the ceiling never changes; setting it lower than needed is exact but wastes tries. Two
+traps, neither checked until the pair is drawn:
+- **A barrier below the ceiling** raises `ValueError` when that pair is drawn. By then the clock has been drawing
+  waiting times from too low a rate, so it is a setup error, not something to adapt to.
+- **Rounding.** A barrier that should equal the ceiling but was computed differently (0.1 + 0.2 against 0.3) gives a
+  keep chance just under 1, which draws a random number and silently breaks bit-identity with a run whose barriers
+  match exactly. Write barriers and the ceiling as the same literals.
+
 ## 6. Leaving and landing: 2.5D
 
 **The rule.** A side is exposed when the site across it is empty, inside a hole or outside: every empty site is
@@ -269,7 +279,7 @@ made + washed + held after every sweep.
 | `mechanisms.py` | `Conditions` (T, V, alpha, H, S, A; `contact_free_energy`, the chances they give, `weld_chance`, `mobility`, `side_meeting`, `mean_mobility`); `Binding`, `SwitchOn`, `SwitchOff`, `Fusion`, each a `rate` and an `attempt` |
 | `clock.py` | `Clock`: Gillespie's direct method, `rates`, `fire`, `run` |
 | `rng.py` | `Rng`: SplitMix64; `uniform`, `below`, `exponential`, `pick` (the wheel), `poisson` |
-| `chemostat.py` | `Species` (printed sides, barriers, supply $N_\mathrm{in}$); `Chemostat`: `flow` = `wash_out` then `feed_in`, and the ledger |
+| `chemostat.py` | `Species` (name, `CellChemistry`, supply $N_\mathrm{in}$); `Chemostat`: `flow` = `wash_out` then `feed_in`, and the ledger |
 | `indexed_set.py` | `IndexedSet`: add, remove (swap with the last) and pick by position, all O(1) |
 | `benchmarks/` | `exact` (enumeration), `closed_tank`, `compare` (shares, mass action), `chains`, `aggregation`; each docstring gives its command |
 | `tests/` | the pytest suite; invariants `check_complex`, `check_connected`, `check_indexed_set`, `check_soup` (each kept structure equals a rebuild); `test_golden.py`, one fixed run's fingerprint |

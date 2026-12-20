@@ -5,14 +5,15 @@ from statistics import mean, pvariance
 from polysoup.chemistry import Chemistry
 from polysoup.chemostat import Chemostat, Species, free_groups
 from polysoup.clock import Clock
+from polysoup.entities.cell import CellChemistry
 from polysoup.mechanisms import Binding, Conditions, Fusion, SwitchOff, SwitchOn
 from polysoup.rng import Rng
 from polysoup.soup import Soup
 from polysoup.tests.invariants import check_soup
 
-INERT = Species("inert", (None, None, None, None), (None, None, None, None), supply=20)
+INERT = Species("inert", CellChemistry(), supply=20)
 STICKY = Species(
-    "sticky", (0, 0, 0, None), (0, None, 0, None), supply=30, barriers=((0.5, 0.5), None, (0.5, 0.5), None)
+    "sticky", CellChemistry((0, 0, 0, None), (0, None, 0, None), ((0.5, 0.5), None, (0.5, 0.5), None)), supply=30
 )
 
 

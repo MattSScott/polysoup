@@ -9,8 +9,8 @@ a washed complex carries its unspent groups away. So groups fed = 2 x bonds made
 
 from dataclasses import dataclass
 
-from polysoup.chemistry import Chemistry, Sides
-from polysoup.entities.cell import NO_BARRIERS, Barriers, Cell, CellChemistry, CellId
+from polysoup.chemistry import Chemistry
+from polysoup.entities.cell import Cell, CellChemistry, CellId
 from polysoup.entities.complex import Complex
 from polysoup.entities.molecule import Molecule
 from polysoup.rng import Rng
@@ -19,14 +19,12 @@ from polysoup.soup import Soup
 
 @dataclass(frozen=True, slots=True)
 class Species:
-    """A kind of monomer the feed supplies: its printed sides, how many the tank holds at steady state (N_in), and the
-    (initial, post-reaction) weld barriers of each side (None on a side that cannot weld)."""
+    """A kind of monomer the feed supplies: its chemistry (checked when the species is made) and how many the tank holds
+    at steady state (N_in)."""
 
     name: str
-    bind_chemistry: Sides
-    fuse_chemistry: Sides
+    chemistry: CellChemistry
     supply: float
-    barriers: Barriers = NO_BARRIERS
 
 
 def free_groups(body: Complex) -> int:
@@ -65,8 +63,7 @@ class Chemostat:
         """Fresh monomers of each species, a Poisson number with mean D x N_in."""
         for species in self.species:
             for _ in range(rng.poisson(self.dilution * species.supply)):
-                chemistry = CellChemistry(species.bind_chemistry, species.fuse_chemistry, species.barriers)
-                cell = Cell(self.next_cell_id, chemistry)
+                cell = Cell(self.next_cell_id, species.chemistry)
                 self.next_cell_id += 1
                 body = Complex(Molecule(cell), self.chemistry)
                 soup.enter(body)
