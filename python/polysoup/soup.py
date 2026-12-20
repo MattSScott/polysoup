@@ -22,7 +22,7 @@ class Outcome(StrEnum):
     BOUND = "bound"
     CLASH = "clash"  # a landing refused: overlap or refusing sides
     SAME_COMPLEX = "same complex"  # a meeting of two sides of one complex: a null event
-    MISSED = "missed"  # a try thinned away (a null event): slower complexes, or a weld harder than the easiest
+    MISSED = "missed"  # a try thinned away (a null event): slower complexes, or a fusion harder than the easiest
     ON = "on"
     OFF = "off"
     PARTED = "parted"
@@ -41,7 +41,7 @@ class Soup:
         self.next_complex_id: ComplexId = 0  # a fresh id for every complex that enters or is freed
         self.off_edges: IndexedSet[Edge] = IndexedSet()  # contacts that could switch on
         self.on_edges: IndexedSet[Edge] = IndexedSet()  # contacts that could switch off
-        self.bondable: IndexedSet[Edge] = IndexedSet()  # touching, unbonded cells that could weld (finite barrier)
+        self.bondable: IndexedSet[Edge] = IndexedSet()  # touching, unbonded cells that could fuse (finite barrier)
 
     def enter(self, body: Complex) -> ComplexId:
         """A complex enters the tank: a fresh id, its cells mapped, its exposed sides listed."""
@@ -138,8 +138,8 @@ class Soup:
             self.off_edges.discard(edge)
         body.cell(first_cell).react()  # the substitution law: both partners have reacted
         body.cell(second_cell).react()
-        self.relist_welds(body, first_cell)
-        self.relist_welds(body, second_cell)
+        self.relist_fusions(body, first_cell)
+        self.relist_fusions(body, second_cell)
         return Outcome.FUSED  # nothing moved, so the catalogue and cell map stay as they are
 
     def expose(self, sides: list[Side]) -> None:
@@ -200,8 +200,8 @@ class Soup:
             self.off_edges.discard(touch.edge)
             self.bondable.discard(touch.edge)
 
-    def relist_welds(self, body: Complex, cell_id: CellId) -> None:
-        """A cell has reacted, so its pairs' barriers may have changed: list pairs that can now weld, drop those that
+    def relist_fusions(self, body: Complex, cell_id: CellId) -> None:
+        """A cell has reacted, so its pairs' barriers may have changed: list pairs that can now fuse, drop those that
         can't. Pairs already listed stay where they are, so the draw order (and the null's stream) is untouched."""
         for direction, neighbour_id in body.cell_neighbours(cell_id):
             touch = Touch(cell_id, direction, neighbour_id)
@@ -211,8 +211,8 @@ class Soup:
                 self.bondable.add(touch.edge)
 
     def can_fuse(self, body: Complex, touch: Touch) -> bool:
-        """Whether two touching cells could weld: their facing fuse labels bond, they are not bonded yet, and their
-        barrier is finite (a dormant pair never welds, card per-site weld barriers)."""
+        """Whether two touching cells could fuse: their facing fuse labels bond, they are not bonded yet, and their
+        barrier is finite (a dormant pair never fuses, card per-site fusion barriers)."""
         cell_label = body.cell_fuse_label(touch.cell_id, touch.direction)
         neighbour_label = body.cell_fuse_label(touch.neighbour_id, opposite(touch.direction))
         if not body.chemistry.bonds(cell_label, neighbour_label):
@@ -221,7 +221,7 @@ class Soup:
         same_molecule = body.cell_molecule[touch.neighbour_id] == molecule_id
         if same_molecule and touch.edge in body.child(molecule_id).bonds:
             return False
-        return body.touch_weld_barrier(touch) < inf
+        return body.touch_fuse_barrier(touch) < inf
 
     def exposed_sides(self, body: Complex) -> list[Side]:
         """Every labelled side of a complex facing an empty site."""

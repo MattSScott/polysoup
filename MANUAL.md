@@ -3,9 +3,9 @@
 polysoup is a kinetic Monte Carlo engine for flat lattice molecules in a well-mixed tank: molecules meet, stick, let
 go and bond, at rates that satisfy detailed balance. The package is `python/polysoup/`; a first run is in section 10.
 
-**New in 1.1 (breaking).** Contacts carry a free energy $G = H - TS$, and weld barriers belong to cells, not the tank.
-- `Conditions` loses `activation` (the tank-wide $E_a$) and gains `enthalpy` $H$, `entropy` $S$ and `weld_prefactor`
-  $A$; the defaults $H = 1$, $S = 0$, $A = 1$ are 1.0's contact and weld.
+**New in 1.1 (breaking).** Contacts carry a free energy $G = H - TS$, and fusion barriers belong to cells, not the tank.
+- `Conditions` loses `activation` (the tank-wide $E_a$) and gains `enthalpy` $H$, `entropy` $S$ and `fusion_prefactor`
+  $A$; the defaults $H = 1$, $S = 0$, $A = 1$ are 1.0's contact and fusion.
 - A cell's chemistry is `CellChemistry(bind, fuse, barriers)`: each fuse side has an (initial, post-reaction) barrier
   pair; `Cell(id, chemistry)` replaces `Cell(id, bind_chemistry=…, fuse_chemistry=…)`. `Species(name, chemistry, supply)` carries a `CellChemistry`.
 - `Fusion(lowest_barrier)` replaces `Fusion()`: the lowest barrier any pair in the run can ever have (section 5).
@@ -67,7 +67,7 @@ candidates whose event changes the soup; binding also counts pairs of sides on o
 and entropy $S$; a contact's free energy is $G = \max(H - TS, 0)$, so it never holds at or above $T_0 = H/S$, and
 $f = e^{G/T} - 1$ is the Mayer weight of one contact. With $H = 1$, $S = 0$ (the default), $G = 1$. The contact
 dynamics read $H$, $S$ and $T$ only through $G/T$ (tested: a contact with entropy replays the plain contact at the same
-$G/T$); welds read $T$ directly, $A e^{-E/T}$.
+$G/T$); fusion reads $T$ directly, $A e^{-E/T}$.
 
 **Mobility.** A complex of $n$ cells moves $D = n^{-\alpha/2}$ times a sweep: 1 for a monomer, less for bigger ones. A pair
 of sides meets at $(D_A + D_B)/V$: two monomers' rate, `side_meeting` $= 2/V$, times the pair's `mean_mobility`
@@ -189,23 +189,23 @@ ring closes: one new bond. Otherwise the larger molecule keeps its frame and abs
 between the two are dropped, the smaller's links are handed to the larger, its cells are re-posed into the larger's
 frame (section 4), re-owned and bonded. Cell positions and the occupancy map are untouched.
 
-**Weld barriers.** Reactivity belongs to a site, and reacting changes a unit's chemistry, so each fuse side of a cell
+**Fusion barriers.** Reactivity belongs to a site, and reacting changes a unit's chemistry, so each fuse side of a cell
 has a barrier $E$ before its cell first reacts and one after (the first-shell substitution effect; Gordon & Scantlebury
-1964). A touching pair welds across the lower of its two facing sites', $\min(E_1, E_2)$: one reactive partner is
+1964). A touching pair fuses across the lower of its two facing sites', $\min(E_1, E_2)$: one reactive partner is
 enough (a modelling choice). A cell's barriers are species data, an (initial, post-reaction) pair per fuse side in
-`CellChemistry.barriers`; the cell starts at the initial values (`Cell.weld_barriers`, its only changing state). After
-a weld both partners `react()`: every fuse side takes its post-reaction barrier.
+`CellChemistry.barriers`; the cell starts at the initial values (`Cell.fuse_barriers`, its only changing state). After
+a fusion both partners `react()`: every fuse side takes its post-reaction barrier.
 - **Equal pairs** are Flory's equal reactivity and 1.0's uniform $E_a$: the default.
-- **$(\infty, E_a)$** is a dormant site that a weld on its cell activates. Inert tiles plus an initiator whose site
+- **$(\infty, E_a)$** is a dormant site that a fusion on its cell activates. Inert tiles plus an initiator whose site
   starts active then grow chains only from the initiator: one chemistry the rule allows, not a rule of its own.
 - **Scope:** a site distinguishes only "its cell has never reacted" from "has reacted". The textbook general form lets
   reactivity depend on how many of the unit's sites have reacted; the two agree for cells with two fuse sides.
 
-A pair at an infinite barrier is never listed (`Soup.can_fuse`); after a weld,
-`Soup.relist_welds` lists the partners' pairs that can now weld and drops those that can't, leaving listed pairs in
+A pair at an infinite barrier is never listed (`Soup.can_fuse`); after a fusion,
+`Soup.relist_fusions` lists the partners' pairs that can now fuse and drops those that can't, leaving listed pairs in
 place.
 
-**Fusion's draw is thinned.** Every listed pair tries at the easiest weld's rate, $A e^{-E_\mathrm{lowest}/T}$, with
+**Fusion's draw is thinned.** Every listed pair tries at the easiest fusion's rate, $A e^{-E_\mathrm{lowest}/T}$, with
 $E_\mathrm{lowest}$ given to `Fusion`; a drawn pair reads its barrier now and is kept with $e^{-(E - E_\mathrm{lowest})/T}$,
 else the try is `missed`. A chance of exactly 1 draws nothing, so a run whose barriers all equal $E_\mathrm{lowest}$
 keeps 1.0's stream. Tries are wasted only when barriers in one tank differ by much more than $T$.
@@ -277,12 +277,12 @@ made + washed + held after every sweep.
 |---|---|
 | `lattice.py` | `Direction`, `Vector`, `STEP`; `opposite`, `across`; `Pose`, `IDENTITY`, `placement` |
 | `chemistry.py` | `Label`, `Sides`; `Chemistry` |
-| `entities/cell.py` | `CellId`; `CellChemistry` (bind, fuse, barriers: fixed); `Cell` (id, chemistry, `weld_barriers`; `react`); `Side` (cell id, own side, label) |
+| `entities/cell.py` | `CellId`; `CellChemistry` (bind, fuse, barriers: fixed); `Cell` (id, chemistry, `fuse_barriers`; `react`); `Side` (cell id, own side, label) |
 | `entities/frame.py` | `Frame[Child, Kind]`: children with poses; `absorb` (template method) and the `absorbed` hook; `ordered_pair` |
 | `entities/molecule.py` | `MoleculeId`, `Bond`; `Molecule(Frame[Cell, Molecule])` |
-| `entities/complex.py` | `Edge`, `Touch`; `Complex(Frame[Molecule, Complex])`: net poses, occupancy, contact edges, link counts; `touch_weld_barrier`, `edge_touch` |
+| `entities/complex.py` | `Edge`, `Touch`; `Complex(Frame[Molecule, Complex])`: net poses, occupancy, contact edges, link counts; `touch_fuse_barrier`, `edge_touch` |
 | `soup.py` | `Soup`: complexes, the catalogue `exposed_by_label` and the draw lists `off_edges`, `on_edges`, `bondable`; the events `bind`, `switch_on`, `switch_off` and `part`, `fuse`; `enter`, `leave`; touches and exposed sides |
-| `mechanisms.py` | `Conditions` (T, V, alpha, H, S, A; `contact_free_energy`, the chances they give, `weld_chance`, `mobility`, `side_meeting`, `mean_mobility`); `Binding`, `SwitchOn`, `SwitchOff`, `Fusion`, each a `rate` and an `attempt` |
+| `mechanisms.py` | `Conditions` (T, V, alpha, H, S, A; `contact_free_energy`, the chances they give, `fusion_chance`, `mobility`, `side_meeting`, `mean_mobility`); `Binding`, `SwitchOn`, `SwitchOff`, `Fusion`, each a `rate` and an `attempt` |
 | `clock.py` | `Clock`: Gillespie's direct method, `rates`, `fire`, `run` |
 | `rng.py` | `Rng`: SplitMix64; `uniform`, `below`, `exponential`, `pick` (the wheel), `poisson` |
 | `chemostat.py` | `Species` (name, `CellChemistry`, supply $N_\mathrm{in}$); `Chemostat`: `flow` = `wash_out` then `feed_in`, and the ledger |
@@ -361,10 +361,10 @@ from polysoup.rng import Rng
 from polysoup.soup import Soup
 
 chemistry = Chemistry(hold=[(0, 0)], bond=[(0, 0)])       # label 0 sticks to and bonds with label 0
-WELD_BARRIERS = ((2.0, 2.0),) * 4  # each side's weld barrier, before and after reacting
+FUSE_BARRIERS = ((2.0, 2.0),) * 4  # each side's fusion barrier, before and after reacting
 soup = Soup()
 for cell_id in range(1, 101):                              # sides listed UP, RIGHT, DOWN, LEFT
-    cell = Cell(cell_id, CellChemistry((0, 0, 0, 0), (0, 0, 0, 0), WELD_BARRIERS))
+    cell = Cell(cell_id, CellChemistry((0, 0, 0, 0), (0, 0, 0, 0), FUSE_BARRIERS))
     soup.enter(Complex(Molecule(cell), chemistry))
 
 conditions = Conditions(temperature=0.5, volume=2000, alpha=1.0)

@@ -10,15 +10,15 @@ type CellId = int
 
 @dataclass(frozen=True, slots=True)
 class CellChemistry:
-    """What a cell's sides recognise and bond, printed as it faces UP: bind labels (contacts) and fuse labels (welds).
+    """What a cell's sides recognise and bond, printed as it faces UP: bind labels (contacts) and fuse labels (bonds).
     Fixed for the cell's life, so the soup can list its sides once."""
 
     bind: Sides = NO_LABELS
     fuse: Sides = NO_LABELS
-    barriers: Barriers = NO_BARRIERS  # per own side: (initial, post-reaction), None where it cannot weld
+    barriers: Barriers = NO_BARRIERS  # per own side: (initial, post-reaction), None where it cannot fuse
 
     def __post_init__(self) -> None:
-        """A side has barriers exactly when it has a fuse label: a side that can weld needs them, others have none."""
+        """A side has barriers exactly when it has a fuse label: a side that can fuse needs them, others have none."""
         for side, (label, barrier) in enumerate(zip(self.fuse, self.barriers, strict=True)):
             if (label is None) != (barrier is None):
                 raise ValueError(f"side {side}: fuse label {label} with barriers {barrier}; a side has both or neither")
@@ -26,15 +26,15 @@ class CellChemistry:
 
 @dataclass(slots=True)
 class Cell:
-    """One monomer: a permanent id, its fixed chemistry, and its state, the weld barrier of each of its own sides."""
+    """One monomer: a permanent id, its fixed chemistry, and its state, the fusion barrier of each of its own sides."""
 
     id: CellId
     chemistry: CellChemistry = CellChemistry()
-    weld_barriers: list[float | None] = field(init=False)  # the state: per own side, None where it cannot weld
+    fuse_barriers: list[float | None] = field(init=False)  # the state: per own side, None where it cannot fuse
 
     def __post_init__(self) -> None:
-        """A fresh cell's barriers are its chemistry's initial ones (None on a side that cannot weld)."""
-        self.weld_barriers = [None if barrier is None else barrier[0] for barrier in self.chemistry.barriers]
+        """A fresh cell's barriers are its chemistry's initial ones (None on a side that cannot fuse)."""
+        self.fuse_barriers = [None if barrier is None else barrier[0] for barrier in self.chemistry.barriers]
 
     def bind_label(self, direction: Direction, pose: Pose) -> Label:
         """The bind label of the side facing `direction` in the parent it is placed in by `pose`."""
@@ -46,19 +46,19 @@ class Cell:
         own_side = pose.to_local_direction(direction)
         return self.chemistry.fuse[own_side]
 
-    def weld_barrier(self, direction: Direction, pose: Pose) -> float:
-        """The weld barrier of the side facing `direction` in the parent it is placed in by `pose`."""
+    def fuse_barrier(self, direction: Direction, pose: Pose) -> float:
+        """The fusion barrier of the side facing `direction` in the parent it is placed in by `pose`."""
         own_side = pose.to_local_direction(direction)
-        barrier = self.weld_barriers[own_side]
+        barrier = self.fuse_barriers[own_side]
         if barrier is None:
-            raise ValueError(f"cell {self.id}: side {own_side} has no fuse label, so no weld barrier")
+            raise ValueError(f"cell {self.id}: side {own_side} has no fuse label, so no fusion barrier")
         return barrier
 
     def react(self) -> None:
-        """The cell has reacted (welded): its fuse sides take their post-reaction barriers (the substitution law)."""
+        """The cell has reacted (fused): its fuse sides take their post-reaction barriers (the substitution law)."""
         for side, barrier in enumerate(self.chemistry.barriers):
             if barrier is not None:
-                self.weld_barriers[side] = barrier[1]
+                self.fuse_barriers[side] = barrier[1]
 
 
 @dataclass(frozen=True, slots=True)

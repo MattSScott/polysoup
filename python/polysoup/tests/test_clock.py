@@ -17,11 +17,11 @@ from polysoup.soup import Soup
 from polysoup.tests.invariants import check_connected, check_soup
 
 CONDITIONS = Conditions(temperature=0.6, volume=40, alpha=0.0)
-BARRIER = 0.5  # every weld site's barrier, before and after reacting: v1.0.0's uniform E_a
+BARRIER = 0.5  # every fuse site's barrier, before and after reacting: v1.0.0's uniform E_a
 
 
 def fused_chemistry(bind: Sides, fuse: Sides) -> CellChemistry:
-    """A chemistry whose fuse sides all weld at the test conditions' barrier, before and after reacting."""
+    """A chemistry whose fuse sides all fuse at the test conditions' barrier, before and after reacting."""
     barrier = (BARRIER, BARRIER)
     barriers = tuple(None if label is None else barrier for label in fuse)
     return CellChemistry(bind, fuse, barriers)  # type: ignore[arg-type]
@@ -156,7 +156,7 @@ def test_mobility_is_one_for_a_monomer_and_falls_with_size():
 
 
 @pytest.mark.parametrize(
-    "settings", [{"temperature": 0.0}, {"enthalpy": -1.0}, {"entropy": -2.0}, {"weld_prefactor": 0.0}]
+    "settings", [{"temperature": 0.0}, {"enthalpy": -1.0}, {"entropy": -2.0}, {"fusion_prefactor": 0.0}]
 )
 def test_conditions_refuse_unphysical_settings(settings: dict[str, float]):
     with pytest.raises(ValueError):
@@ -174,12 +174,12 @@ def test_contact_free_energy_below_and_above_its_zero_point() -> None:
     assert above.off_chance == 1.0
 
 
-def test_default_contact_and_weld_are_v1_exactly() -> None:
-    """H = 1, S = 0, A = 1 give v1.0.0's contact e^(-1/T) and weld e^(-E_a/T) bit for bit."""
+def test_default_contact_and_fusion_are_v1_exactly() -> None:
+    """H = 1, S = 0, A = 1 give v1.0.0's contact e^(-1/T) and fusion e^(-E_a/T) bit for bit."""
     conditions = Conditions(temperature=0.37, volume=40, alpha=1.0)
     assert conditions.off_chance == math.exp(-1 / 0.37)
     assert conditions.on_chance == 1 - math.exp(-1 / 0.37)
-    assert conditions.weld_chance(1.75) == math.exp(-1.75 / 0.37)
+    assert conditions.fusion_chance(1.75) == math.exp(-1.75 / 0.37)
 
 
 def test_above_its_zero_point_a_contact_never_holds():
@@ -206,8 +206,8 @@ def test_a_contact_with_entropy_runs_as_the_plain_contact_with_the_same_g_over_t
     assert tallies[0] == tallies[1] and tallies[0]["switch off: parted"] > 0
 
 
-def welded_pair(barrier: float) -> Soup:
-    """Two cells stuck side by side whose facing sites weld at this barrier."""
+def fused_pair(barrier: float) -> Soup:
+    """Two cells stuck side by side whose facing sites fuse at this barrier."""
     chemistry = Chemistry(hold=[(1, -1)], bond=[(1, -1)])
     soup = Soup()
     for cell_id, side in ((1, 1), (2, 3)):
@@ -221,22 +221,22 @@ def welded_pair(barrier: float) -> Soup:
     return soup
 
 
-def test_fusion_tries_at_the_easiest_weld_and_keeps_a_harder_one_with_its_chance():
+def test_fusion_tries_at_the_easiest_fusion_and_keeps_a_harder_one_with_its_chance():
     conditions = Conditions(temperature=0.5, volume=40, alpha=0.0)
     fusion = Fusion(lowest_barrier=0.5)
-    assert fusion.rate(welded_pair(1.0), conditions) == conditions.weld_chance(0.5)  # one pair, at the ceiling
-    fused = sum(fusion.attempt(welded_pair(1.0), conditions, Rng(seed)) == "fused" for seed in range(4000))
+    assert fusion.rate(fused_pair(1.0), conditions) == conditions.fusion_chance(0.5)  # one pair, at the ceiling
+    fused = sum(fusion.attempt(fused_pair(1.0), conditions, Rng(seed)) == "fused" for seed in range(4000))
     assert abs(fused / 4000 - math.exp(-(1.0 - 0.5) / 0.5)) < 0.03  # kept with e^(-(E - E_lowest) / T)
 
 
-def test_a_weld_at_the_ceiling_draws_nothing_but_the_pair():
+def test_a_fusion_at_the_ceiling_draws_nothing_but_the_pair():
     """Chance exactly 1 rolls no dice, so a run whose barriers all equal the ceiling keeps v1.0.0's stream."""
     rng, twin = Rng(5), Rng(5)
-    assert Fusion(lowest_barrier=0.5).attempt(welded_pair(0.5), CONDITIONS, rng) == "fused"
+    assert Fusion(lowest_barrier=0.5).attempt(fused_pair(0.5), CONDITIONS, rng) == "fused"
     twin.below(1)
     assert rng.next_u64() == twin.next_u64()
 
 
 def test_fusion_refuses_a_barrier_below_its_ceiling():
     with pytest.raises(ValueError):
-        Fusion(lowest_barrier=1.0).attempt(welded_pair(0.5), CONDITIONS, Rng(1))
+        Fusion(lowest_barrier=1.0).attempt(fused_pair(0.5), CONDITIONS, Rng(1))

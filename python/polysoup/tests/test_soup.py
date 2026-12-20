@@ -159,8 +159,8 @@ def test_binding_lists_a_bondable_pair_and_fusion_bonds_it(chemistry: Chemistry)
     check_soup(soup)
 
 
-# Per-site weld barriers (card per_site_weld_barriers.md): tiles whose sides are dormant (infinite barrier) until the
-# tile reacts, one chemistry the engine allows; chain growth from the START follows.
+# Per-site fusion barriers (card per_site_fusion_barriers.md): tiles whose sides are dormant (infinite barrier)
+# until the tile reacts, one chemistry the engine allows; chain growth from the START follows.
 CHAIN = Chemistry(hold=[(1, -1)], bond=[(1, -1)])
 TILE_SIDES = (None, 1, None, -1)  # RIGHT 1, LEFT -1: sticks and bonds rightward
 
@@ -177,7 +177,7 @@ def tile_cell(cell_id: int) -> Cell:
 
 
 def stop_cell(cell_id: int) -> Cell:
-    """The cap: its left site dormant for good, so only an active chain end welds to it."""
+    """The cap: its left site dormant for good, so only an active chain end fuses to it."""
     sides = (None, None, None, -1)
     return Cell(cell_id, CellChemistry(sides, sides, (None, None, None, (math.inf, math.inf))))
 
@@ -192,13 +192,13 @@ def chain_soup(*cells: Cell) -> Soup:
     return soup
 
 
-def test_two_dormant_tiles_touch_but_never_list_a_weld():
+def test_two_dormant_tiles_touch_but_never_list_a_fusion():
     soup = chain_soup(tile_cell(71), tile_cell(72))
-    assert soup.on_edges.items == [(71, 72)] and not soup.bondable.items  # a contact, not a weld
+    assert soup.on_edges.items == [(71, 72)] and not soup.bondable.items  # a contact, not a fusion
     check_soup(soup)
 
 
-def test_a_weld_moves_the_active_site_one_cell():
+def test_a_fusion_moves_the_active_site_one_cell():
     soup = chain_soup(start_cell(70), tile_cell(71), tile_cell(72))
     assert soup.bondable.items == [(70, 71)]  # only the START's site is active
     assert soup.fuse(70, 71) == "fused"
@@ -206,7 +206,7 @@ def test_a_weld_moves_the_active_site_one_cell():
     check_soup(soup)
 
 
-def test_the_stop_welds_only_to_an_active_chain_end():
+def test_the_stop_fuses_only_to_an_active_chain_end():
     soup = chain_soup(tile_cell(71), stop_cell(79))
     assert not soup.bondable.items  # a lone tile beside the STOP: both sites dormant
     soup = chain_soup(start_cell(70), tile_cell(71), stop_cell(79))
@@ -220,10 +220,10 @@ def test_edge_touch_reads_the_direction_from_the_cells():
     (body,) = soup.complexes.values()
     touch = body.edge_touch((70, 71))
     assert body.cell_position(71) - body.cell_position(70) == STEP[touch.direction]
-    assert body.touch_weld_barrier(touch) == 0.5  # min(0.5, infinity)
+    assert body.touch_fuse_barrier(touch) == 0.5  # min(0.5, infinity)
 
 
-def test_rotated_cells_weld_across_the_sides_that_face_each_other():
+def test_rotated_cells_fuse_across_the_sides_that_face_each_other():
     """Each side its own barrier (10 + side, 20 + side after reacting): every turn of both cells, every direction."""
     chemistry = CellChemistry((1, 2, 3, 4), (1, 2, 3, 4), ((10.0, 20.0), (11.0, 21.0), (12.0, 22.0), (13.0, 23.0)))
     for first_turns, second_turns, direction in product(range(4), range(4), range(4)):
@@ -237,7 +237,7 @@ def test_rotated_cells_weld_across_the_sides_that_face_each_other():
             side for side in range(4) if body.cell_pose[2].to_parent_direction(side) == opposite(direction)
         )
         assert touch.direction == direction
-        assert body.touch_weld_barrier(touch) == 10.0 + min(first_side, second_side)
+        assert body.touch_fuse_barrier(touch) == 10.0 + min(first_side, second_side)
         body.cell(1).react()
         body.cell(2).react()
-        assert body.touch_weld_barrier(touch) == 20.0 + min(first_side, second_side)
+        assert body.touch_fuse_barrier(touch) == 20.0 + min(first_side, second_side)

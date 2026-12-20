@@ -345,9 +345,9 @@ def test_a_cell_starts_at_its_initial_barriers_and_react_moves_it_to_post_reacti
         (None, 1, None, -1), (None, 1, None, -1), (None, (math.inf, 1.75), None, (math.inf, 1.75))
     )
     cell = Cell(7, inert_tile)
-    assert cell.weld_barriers == [None, math.inf, None, math.inf]
+    assert cell.fuse_barriers == [None, math.inf, None, math.inf]
     cell.react()
-    assert cell.weld_barriers == [None, 1.75, None, 1.75]
+    assert cell.fuse_barriers == [None, 1.75, None, 1.75]
 
 
 def test_a_chemistry_needs_barriers_exactly_on_its_fuse_sides():

@@ -15,10 +15,10 @@ from polysoup.soup import Soup
 ARROW = "↑→↓←"  # a cell's facing: UP 0, RIGHT 1, DOWN 2, LEFT 3
 
 chemistry = Chemistry(hold=[(1, -1), (2, -2)], bond=[(0, 0)])  # 1 sticks to -1, 2 to -2
-WELD_BARRIERS = ((3.0, 3.0),) * 4  # each side's weld barrier, before and after reacting
+FUSE_BARRIERS = ((3.0, 3.0),) * 4  # each side's fusion barrier, before and after reacting
 soup = Soup()
 for cell_id in range(1, 201):
-    cell = Cell(cell_id, CellChemistry((1, 2, -2, -1), (0, 0, 0, 0), WELD_BARRIERS))
+    cell = Cell(cell_id, CellChemistry((1, 2, -2, -1), (0, 0, 0, 0), FUSE_BARRIERS))
     soup.enter(Complex(Molecule(cell), chemistry))
 
 conditions = Conditions(temperature=0.4, volume=4000, alpha=1.0)
