@@ -1,10 +1,11 @@
 """Tests for the lattice, the chemistry and the entities (cell, molecule, complex)."""
 
+import math
 from collections.abc import Callable
 
 import pytest
 
-from polysoup.chemistry import Chemistry
+from polysoup.chemistry import NO_LABELS, Chemistry
 from polysoup.entities.cell import Cell, CellChemistry
 from polysoup.entities.complex import Complex
 from polysoup.entities.frame import ordered_pair
@@ -336,3 +337,21 @@ def test_fusion_inside_a_complex_moves_nothing(chemistry: Chemistry):
     assert body.fusion_placement(10, 11) == bond_site == Pose(3, Vector(1, 0))  # the two routes agree: SB - SA
     big_molecule.absorb(small_molecule, bond_site)
     assert big_pose.compose(big_molecule.child_pose(11)) == net_pose_before
+
+
+def test_a_cell_starts_at_its_initial_barriers_and_react_moves_it_to_post_reaction():
+    """Substitution law: initial barriers on construction; react() sets every fuse side to its post-reaction barrier."""
+    inert_tile = CellChemistry(
+        (None, 1, None, -1), (None, 1, None, -1), (None, (math.inf, 1.75), None, (math.inf, 1.75))
+    )
+    cell = Cell(7, inert_tile)
+    assert cell.weld_barriers == [None, math.inf, None, math.inf]
+    cell.react()
+    assert cell.weld_barriers == [None, 1.75, None, 1.75]
+
+
+def test_a_chemistry_needs_barriers_exactly_on_its_fuse_sides():
+    with pytest.raises(ValueError):
+        CellChemistry((None, 1, None, None), (None, 1, None, None))  # a fuse side without barriers
+    with pytest.raises(ValueError):
+        CellChemistry((None, 1, None, None), NO_LABELS, (None, (1.0, 1.0), None, None))  # barriers without a fuse label

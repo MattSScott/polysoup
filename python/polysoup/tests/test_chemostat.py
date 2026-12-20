@@ -11,7 +11,9 @@ from polysoup.soup import Soup
 from polysoup.tests.invariants import check_soup
 
 INERT = Species("inert", (None, None, None, None), (None, None, None, None), supply=20)
-STICKY = Species("sticky", (0, 0, 0, None), (0, None, 0, None), supply=30, weld_barriers=(0.5, 0.5, 0.5, 0.5))
+STICKY = Species(
+    "sticky", (0, 0, 0, None), (0, None, 0, None), supply=30, barriers=((0.5, 0.5), None, (0.5, 0.5), None)
+)
 
 
 def test_poisson_draws_have_the_right_mean():

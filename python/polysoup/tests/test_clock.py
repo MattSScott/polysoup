@@ -19,6 +19,13 @@ from polysoup.tests.invariants import check_connected, check_soup
 CONDITIONS = Conditions(temperature=0.6, volume=40, activation=0.5, alpha=0.0)
 
 
+def fused_chemistry(bind: Sides, fuse: Sides) -> CellChemistry:
+    """A chemistry whose fuse sides all weld at the test conditions' barrier, before and after reacting."""
+    barrier = (CONDITIONS.activation, CONDITIONS.activation)
+    barriers = tuple(None if label is None else barrier for label in fuse)
+    return CellChemistry(bind, fuse, barriers)  # type: ignore[arg-type]
+
+
 def test_binding_rate_of_the_walkthrough_by_hand(complex_b: Complex, complex_p: Complex, chemistry: Chemistry):
     soup = Soup()
     soup.enter(complex_b)
@@ -45,7 +52,7 @@ def random_soup(seed: int, monomers: int) -> tuple[Soup, Chemistry]:
         )
 
     for cell_id in range(1, monomers + 1):
-        cell = Cell(cell_id, CellChemistry(four(bind_options), four(fuse_options)), [CONDITIONS.activation] * 4)
+        cell = Cell(cell_id, fused_chemistry(four(bind_options), four(fuse_options)))
         soup.enter(Complex(Molecule(cell), chemistry))
     return soup, chemistry
 

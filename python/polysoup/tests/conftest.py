@@ -22,12 +22,12 @@ def chemistry() -> Chemistry:
 
 @pytest.fixture
 def p1() -> Cell:
-    return Cell(1, CellChemistry((None, None, -1, -1), (None, 1, None, None)), [1.0] * 4)
+    return Cell(1, CellChemistry((None, None, -1, -1), (None, 1, None, None), (None, (1.0, 1.0), None, None)))
 
 
 @pytest.fixture
 def p2() -> Cell:
-    return Cell(2, CellChemistry((None, None, 2, None), (None, None, None, -1)), [1.0] * 4)
+    return Cell(2, CellChemistry((None, None, 2, None), (None, None, None, -1), (None, None, None, (1.0, 1.0))))
 
 
 @pytest.fixture

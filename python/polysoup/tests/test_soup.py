@@ -133,10 +133,14 @@ def test_letting_go_of_the_last_hold_parts_and_exposes_the_break(complex_b: Comp
 def test_binding_lists_a_bondable_pair_and_fusion_bonds_it(chemistry: Chemistry):
     soup = Soup()
     left = Complex(
-        Molecule(Cell(60, CellChemistry((None, 1, None, None), (None, 1, None, None)), [1.0] * 4)), chemistry
+        Molecule(Cell(60, CellChemistry((None, 1, None, None), (None, 1, None, None), (None, (1.0, 1.0), None, None)))),
+        chemistry,
     )
     right = Complex(
-        Molecule(Cell(61, CellChemistry((None, None, None, -1), (None, None, None, -1)), [1.0] * 4)), chemistry
+        Molecule(
+            Cell(61, CellChemistry((None, None, None, -1), (None, None, None, -1), (None, None, None, (1.0, 1.0))))
+        ),
+        chemistry,
     )
     soup.enter(left)
     soup.enter(right)

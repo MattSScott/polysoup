@@ -1,8 +1,8 @@
 """A cell: one monomer, its side chemistry written as it faces UP."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
-from polysoup.chemistry import NO_LABELS, Label, Sides
+from polysoup.chemistry import NO_BARRIERS, NO_LABELS, Barriers, Label, Sides
 from polysoup.lattice import Direction, Pose
 
 type CellId = int
@@ -15,11 +15,13 @@ class CellChemistry:
 
     bind: Sides = NO_LABELS
     fuse: Sides = NO_LABELS
+    barriers: Barriers = NO_BARRIERS  # per own side: (initial, post-reaction), None where it cannot weld
 
-    @property
-    def can_weld(self) -> bool:
-        """Whether any side carries a fuse label."""
-        return any(label is not None for label in self.fuse)
+    def __post_init__(self) -> None:
+        """A side has barriers exactly when it has a fuse label: a side that can weld needs them, others have none."""
+        for side, (label, barrier) in enumerate(zip(self.fuse, self.barriers, strict=True)):
+            if (label is None) != (barrier is None):
+                raise ValueError(f"side {side}: fuse label {label} with barriers {barrier}; a side has both or neither")
 
 
 @dataclass(slots=True)
@@ -28,14 +30,11 @@ class Cell:
 
     id: CellId
     chemistry: CellChemistry = CellChemistry()
-    weld_barriers: list[float] | None = None  # one per own side (UP, RIGHT, DOWN, LEFT); None only if it cannot weld
+    weld_barriers: list[float | None] = field(init=False)  # the state: per own side, None where it cannot weld
 
     def __post_init__(self) -> None:
-        """A cell that can weld (any fuse label) must be given its barriers at construction, one per side."""
-        if self.chemistry.can_weld and self.weld_barriers is None:
-            raise ValueError(f"cell {self.id} can weld but was given no weld barriers")
-        if self.weld_barriers is not None and len(self.weld_barriers) != 4:
-            raise ValueError(f"cell {self.id}: {len(self.weld_barriers)} weld barriers, one per side needs 4")
+        """A fresh cell's barriers are its chemistry's initial ones (None on a side that cannot weld)."""
+        self.weld_barriers = [None if barrier is None else barrier[0] for barrier in self.chemistry.barriers]
 
     def bind_label(self, direction: Direction, pose: Pose) -> Label:
         """The bind label of the side facing `direction` in the parent it is placed in by `pose`."""
@@ -49,21 +48,17 @@ class Cell:
 
     def weld_barrier(self, direction: Direction, pose: Pose) -> float:
         """The weld barrier of the side facing `direction` in the parent it is placed in by `pose`."""
-        barriers = self.welding_barriers()
         own_side = pose.to_local_direction(direction)
-        return barriers[own_side]
+        barrier = self.weld_barriers[own_side]
+        if barrier is None:
+            raise ValueError(f"cell {self.id}: side {own_side} has no fuse label, so no weld barrier")
+        return barrier
 
-    def activate(self, side: Direction, barrier: float) -> None:
-        """Set the weld barrier of one of its own sides. Which sides change after a weld is the caller's rule (the
-        first-shell substitution rule, applied by Soup.fuse)."""
-        barriers = self.welding_barriers()
-        barriers[side] = barrier
-
-    def welding_barriers(self) -> list[float]:
-        """The cell's weld barriers; asking for them on a cell that cannot weld is a programming error."""
-        if self.weld_barriers is None:
-            raise ValueError(f"cell {self.id} cannot weld: it has no fuse labels")
-        return self.weld_barriers
+    def react(self) -> None:
+        """The cell has reacted (welded): its fuse sides take their post-reaction barriers (the substitution law)."""
+        for side, barrier in enumerate(self.chemistry.barriers):
+            if barrier is not None:
+                self.weld_barriers[side] = barrier[1]
 
 
 @dataclass(frozen=True, slots=True)
