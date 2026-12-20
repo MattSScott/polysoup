@@ -144,3 +144,22 @@ def test_mobility_is_one_for_a_monomer_and_falls_with_size():
     assert Conditions(temperature=1.0, volume=40, activation=1.0, alpha=0.0).mean_mobility(1000, 7) == 1
     with pytest.raises(ValueError):
         Conditions(temperature=1.0, volume=40, activation=1.0, alpha=-1.0)
+
+
+def test_contact_free_energy_below_and_above_its_zero_point() -> None:
+    """Two-state contacts: G = H - T S below T_0 = H/S; at and above T_0 a contact never holds (G 0, on 0, off 1)."""
+    below = Conditions(temperature=0.25, volume=40, activation=1.75, alpha=1.0, enthalpy=11.0, entropy=40.0)
+    above = Conditions(temperature=0.30, volume=40, activation=1.75, alpha=1.0, enthalpy=11.0, entropy=40.0)
+    assert below.contact_free_energy == pytest.approx(1.0)
+    assert below.off_chance == pytest.approx(math.exp(-1.0 / 0.25))
+    assert above.contact_free_energy == 0.0
+    assert above.on_chance == 0.0
+    assert above.off_chance == 1.0
+
+
+def test_default_contact_and_weld_are_v1_exactly() -> None:
+    """H = 1, S = 0, A = 1 give v1.0.0's contact e^(-1/T) and weld e^(-E_a/T) bit for bit."""
+    conditions = Conditions(temperature=0.37, volume=40, activation=1.75, alpha=1.0)
+    assert conditions.off_chance == math.exp(-1 / 0.37)
+    assert conditions.on_chance == 1 - math.exp(-1 / 0.37)
+    assert conditions.crossing_chance == math.exp(-1.75 / 0.37)

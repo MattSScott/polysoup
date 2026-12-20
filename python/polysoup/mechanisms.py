@@ -20,20 +20,30 @@ class Conditions:
     volume: int
     activation: float
     alpha: float
+    enthalpy: float = 1.0  # H: the energy a contact releases when it forms
+    entropy: float = 0.0  # S: the freedom a contact costs; H = 1, S = 0 is v1.0.0's contact exactly
+    weld_prefactor: float = 1.0  # A: how often a weld tries to cross its barrier; 1.0 is v1.0.0's weld exactly
 
     def __post_init__(self) -> None:
         if self.alpha < 0:
             raise ValueError(f"alpha {self.alpha}: a complex would move more often than a monomer")
 
     @property
-    def on_chance(self) -> float:
-        """The chance one try switches a contact on: 1 - e^(-1/T)."""
-        return 1 - math.exp(-1 / self.temperature)
+    def contact_free_energy(self) -> float:
+        """The contact's free energy at temperature T: G = H - T S, never negative (0 at and above T_0 = H/S, where a
+        contact no longer holds). H and S are magnitudes, so G > 0 means a contact that wants to form."""
+        return max(self.enthalpy - self.temperature * self.entropy, 0.0)
 
     @property
     def off_chance(self) -> float:
-        """The chance one try switches a contact off: e^(-1/T)."""
-        return math.exp(-1 / self.temperature)
+        """The chance one try switches a contact off: e^(-G/T)."""
+        free_energy = self.contact_free_energy
+        return math.exp(-free_energy / self.temperature)
+
+    @property
+    def on_chance(self) -> float:
+        """The chance one try switches a contact on: 1 - e^(-G/T)."""
+        return 1 - self.off_chance
 
     @property
     def side_meeting(self) -> float:
@@ -52,8 +62,8 @@ class Conditions:
 
     @property
     def crossing_chance(self) -> float:
-        """The chance one try crosses the bond's barrier (Arrhenius): e^(-E_a / T)."""
-        return math.exp(-self.activation / self.temperature)
+        """The chance one try crosses the bond's barrier (Arrhenius): A e^(-E_a / T)."""
+        return self.weld_prefactor * math.exp(-self.activation / self.temperature)
 
 
 class Mechanism(ABC):
